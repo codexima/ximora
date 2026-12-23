@@ -1,6 +1,8 @@
 package id.paimon.app
 
 import android.graphics.Bitmap
+import android.util.Log
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -19,17 +21,26 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.test.platform.app.InstrumentationRegistry
-import org.junit.After
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.ExternalResource
+import org.junit.runner.RunWith
+import org.junit.runners.Parameterized
 import java.io.File
 
-/** The real app on an emulator, talking to the fake server inside it. Its screenshots are uploaded too. */
+/** The real app on an emulator, talking to the fake server inside it, once per theme. Its screenshots are uploaded too. */
 @OptIn(ExperimentalTestApi::class)
-class ScreensTest {
-    @get:Rule val app = createAndroidComposeRule<MainActivity>()
+@RunWith(Parameterized::class)
+class ScreensTest(private val theme: String) {
+    companion object { @JvmStatic @Parameterized.Parameters(name = "{0}") fun themes() = listOf("light", "dark") }
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
+    /** Runs before the activity starts, so the app opens in the theme under test. */
+    @get:Rule(order = 0) val device = object : ExternalResource() {
+        override fun before() { shellCommand("cmd uimode night ${if (theme == "dark") "yes" else "no"}") }
+        override fun after() { shellCommand("settings put system font_scale 1.0"); shellCommand("cmd uimode night no") }
+    }
+    @get:Rule(order = 1) val app = createAndroidComposeRule<MainActivity>()
 
     /** What a machine can judge from one screen: touch targets, text cut off without an ellipsis, and content that leaves the sides of the screen. */
     private fun checkLayout(name: String) {
@@ -53,12 +64,48 @@ class ScreensTest {
         return t.getLineBottom(last) > t.size.height + 2 || (0..last).any { t.getLineRight(it) > t.size.width + 2 } || t.getLineEnd(last) < t.layoutInput.text.length
     }
     private fun shellCommand(p: String) = instrumentation.uiAutomation.executeShellCommand(p).use { java.io.FileInputStream(it.fileDescriptor).readBytes() }
-    @After fun restoreDevice() { shellCommand("settings put system font_scale 1.0"); shellCommand("cmd uimode night no") }
+
+    private fun screenshot(): Bitmap = instrumentation.uiAutomation.takeScreenshot().copy(Bitmap.Config.ARGB_8888, false)
+    private fun Bitmap.region(r: Rect): IntArray? {
+        val left = r.left.toInt().coerceIn(0, width); val top = r.top.toInt().coerceIn(0, height); val w = r.right.toInt().coerceAtMost(width) - left; val h = r.bottom.toInt().coerceAtMost(height) - top
+        return if (w < 4 || h < 4) null else IntArray(w * h).also { getPixels(it, 0, w, left, top, w, h) }
+    }
+    /** Clipped to what is visible, in screen pixels, because menus and dialogs live in windows of their own. */
+    private fun SemanticsNode.onScreenBounds() = boundsInRoot.translate(positionOnScreen - positionInRoot)
+
+    /** Reads the drawn pixels, so it sees what a person sees, whatever the code meant. The limits are WCAG AA: 4.5 for text, 3 for icons. */
+    private fun unreadable(name: String, picture: Bitmap): List<String> {
+        val issues = mutableListOf<String>(); var checked = 0; var lowest = 21.0; var lowestLabel = ""
+        fun walk(n: SemanticsNode, disabled: Boolean, visit: (SemanticsNode) -> Unit) { val off = disabled || n.config.getOrNull(SemanticsProperties.Disabled) != null; if (!off) visit(n); n.children.forEach { walk(it, off, visit) } }
+        fun inside(n: SemanticsNode): Boolean = n.config.getOrNull(SemanticsProperties.IsDialog) != null || n.config.getOrNull(SemanticsProperties.IsPopup) != null || n.children.any(::inside)
+        val roots = app.onAllNodes(isRoot(), useUnmergedTree = true).fetchSemanticsNodes()
+        // While a menu or dialog is open, what lies behind it is dimmed or covered.
+        roots.filter(::inside).ifEmpty { roots }.forEach { root -> walk(root, false) { n ->
+            val text = n.config.getOrNull(SemanticsProperties.Text)?.joinToString { it.text } ?: n.config.getOrNull(SemanticsProperties.EditableText)?.text
+            val label = text ?: n.config.getOrNull(SemanticsProperties.ContentDescription)?.joinToString(); val box = n.boundsInRoot; val wideEnough = box.width >= minOf(n.size.width * .6f, 120 * app.density.density)
+            if (!label.isNullOrBlank() && n.layoutInfo.isPlaced && wideEnough && box.height >= n.size.height * .6f) picture.region(n.onScreenBounds())?.let { pixels ->
+                val ratio = drawnContrast(pixels); checked++; if (ratio < lowest) { lowest = ratio; lowestLabel = label.take(40) }
+                if (ratio < if (text != null) 4.5 else 3.0) issues += "unreadable %.1f: %s".format(ratio, label.take(40))
+            }
+        } }
+        Log.i("paimon-screens", "%s %s: %d texts and icons, lowest contrast %.1f (%s)".format(theme, name, checked, lowest, lowestLabel))
+        return issues.distinct() + listOfNotNull("nothing was checked".takeIf { checked == 0 })
+    }
 
     private fun capture(name: String) {
         app.waitForIdle(); Thread.sleep(700); checkLayout(name)
-        val folder = InstrumentationRegistry.getArguments().getString("additionalTestOutputDir") ?: return
-        File(folder, "$name.png").apply { parentFile?.mkdirs() }.outputStream().use { instrumentation.uiAutomation.takeScreenshot().compress(Bitmap.CompressFormat.PNG, 100, it) }
+        // An answer that is still arriving can move the text between the measuring and the picture, so a finding has to last.
+        var picture = screenshot(); var issues = unreadable(name, picture); var tries = 1
+        while (issues.isNotEmpty() && tries++ < 3) { Thread.sleep(1000); app.waitForIdle(); picture = screenshot(); issues = unreadable(name, picture) }
+        InstrumentationRegistry.getArguments().getString("additionalTestOutputDir")?.let { folder -> File(folder, "$theme-$name.png").apply { parentFile?.mkdirs() }.outputStream().use { picture.compress(Bitmap.CompressFormat.PNG, 100, it) } }
+        assertTrue("$theme $name: ${issues.joinToString("; ")}", issues.isEmpty())
+    }
+    /** The page inside the WebView follows the phone's theme too, and its text can be read. */
+    private fun checkArtifactPage() {
+        val picture = screenshot(); val pixels = picture.region(app.onNodeWithTag("artifact").fetchSemanticsNode().onScreenBounds())!!
+        val backdrop = luminance(backgroundOf(pixels)); val ratio = drawnContrast(pixels, .005)
+        Log.i("paimon-screens", "%s artifact page: background %.2f, contrast %.1f".format(theme, backdrop, ratio))
+        assertTrue("$theme artifact page: background $backdrop, contrast $ratio", (backdrop < .2) == (theme == "dark") && ratio >= 4.5)
     }
     private fun textsIn(n: SemanticsNode): List<String> = n.config.getOrNull(SemanticsProperties.Text).orEmpty().map { it.text } + n.children.flatMap(::textsIn)
     private fun onScreen() = app.onAllNodes(isRoot(), useUnmergedTree = true).fetchSemanticsNodes().flatMap(::textsIn)
@@ -68,16 +115,26 @@ class ScreensTest {
     private fun sendMessage(text: String) { app.onNodeWithTag("message-input").performTextInput(text); tapIcon("Kirim") }
     private fun tab(name: String) { app.waitUntilAtLeastOneExists(hasText(name) and isSelectable(), 10_000); app.onNode(hasText(name) and isSelectable()).performClick() }
 
+    @Test fun themeFollowsThePhone() {
+        waitForText("Beda RAM dan swap"); val picture = screenshot(); val backdrop = luminance(backgroundOf(picture.region(Rect(0f, 0f, picture.width.toFloat(), picture.height.toFloat()))!!))
+        assertTrue("$theme: background luminance $backdrop", (backdrop < .2) == (theme == "dark"))
+    }
     @Test fun chatArtifactAndApproval() {
         waitForText("Beda RAM dan swap"); capture("01-chats"); tapText("Obrolan baru"); waitForText("Bismillah"); capture("02-new-chat")
-        sendMessage("tolong bikin kalkulator"); waitForText("Kalkulator patungannya jadi"); capture("03-chat")
-        tapText("Patungan"); Thread.sleep(3000); capture("04-artifact"); tapIcon("Kembali"); waitForText("Kalkulator patungannya jadi")
+        sendMessage("tolong bikin kalkulator"); waitForText("Kalkulator patungannya jadi"); capture("03-chat"); tapText("langkah"); capture("03-steps")
+        tapText("Patungan"); Thread.sleep(3000); capture("04-artifact"); checkArtifactPage(); tapIcon("Kembali"); waitForText("Kalkulator patungannya jadi")
         sendMessage("hapus log lama"); waitForText("rm -r logs/2026-11"); capture("05-approval"); tapText("Sekali ini"); waitForText("sudah dihapus"); capture("06-approval-answered")
         tapIcon("Kembali"); waitForText("Beda RAM dan swap"); app.onNodeWithTag("search").performTextInput("swap"); app.waitUntilDoesNotExist(hasText("Kosakata minggu pertama"), 10_000); capture("07-search")
     }
+    @Test fun menusAndDialogs() {
+        waitForText("Beda RAM dan swap"); tapText("Obrolan baru"); waitForText("Bismillah"); tapText("Tanpa proyek"); waitForText("Dijawab agent utama"); capture("08-project-menu")
+        tapText("Belajar Korea"); app.onNodeWithTag("message-input").performTextInput("draf"); capture("08-draft"); tapIcon("Kembali")
+        tapText("Beda RAM dan swap"); tapIcon("Pilihan lain"); waitForText("Hapus obrolan"); capture("09-chat-menu"); tapText("Hapus obrolan"); waitForText("Hapus obrolan ini?"); capture("09-delete-dialog"); tapText("Batal")
+    }
     @Test fun projectsAndGallery() {
-        tab("Proyek"); waitForText("Warung Mbok Sri"); capture("10-projects"); tapText("Warung Mbok Sri"); waitForText("Obrolan baru di proyek ini"); waitForText("Menu warung"); capture("11-project")
-        tapIcon("Kembali"); tapIcon("Bikin proyek"); app.onNodeWithTag("project-name").performTextInput("Skripsi"); app.onNodeWithTag("project-instructions").performTextInput("Jawab ringkas.")
+        tab("Proyek"); waitForText("Warung Mbok Sri"); capture("10-projects"); tapText("Warung Mbok Sri"); waitForText("Obrolan baru di proyek ini"); waitForText("Menu warung"); waitForText("Kamu bantu urus"); capture("11-project")
+        app.onNode(hasText("Ubah") and hasClickAction()).performScrollTo(); capture("11-project-lower"); tapText("Ubah"); app.onNodeWithTag("edit-instructions").performScrollTo(); capture("11-project-editing")
+        tapIcon("Kembali"); tapIcon("Bikin proyek"); capture("12-new-project-empty"); app.onNodeWithTag("project-name").performTextInput("Skripsi"); app.onNodeWithTag("project-instructions").performTextInput("Jawab ringkas."); capture("12-new-project-filled")
         app.onAllNodes(hasText("Bikin proyek") and hasClickAction()).onFirst().performScrollTo().performClick(); waitForText("Belum ada obrolan di sini"); capture("12-new-project")
         tapIcon("Kembali"); tab("Artifacts"); waitForText("Kosakata minggu 1"); capture("13-gallery"); tapText("Harga"); waitForText("Nasi rames, komplit"); capture("14-table")
         tapIcon("Kembali"); tapText("Kosakata"); waitForText("terima kasih"); capture("15-document")
@@ -85,9 +142,9 @@ class ScreensTest {
     @Test fun artifactSandbox() { tapIcon("Sambungan"); waitForText("Server tiruan di HP ini"); capture("20-connection"); tapText("Tes kurungan artifact"); app.waitUntilAtLeastOneExists(hasText("Semua 13 tes lulus", substring = true) or hasText("tes gagal", substring = true), 90_000)
         val failures = app.onAllNodes(hasText("Gagal: ", substring = true)).fetchSemanticsNodes().map { it.config.getOrNull(SemanticsProperties.Text)?.joinToString { t -> t.text } }
         assertTrue("sandbox: $failures", failures.isEmpty()); capture("21-sandbox") }
-    /** Dark theme with 1.6x system text, the setting most likely to push a button off screen. */
-    @Test fun darkThemeAndLargeText() {
-        shellCommand("settings put system font_scale 1.6"); shellCommand("cmd uimode night yes"); Thread.sleep(2500)
+    /** 1.6x system text, the setting most likely to push a button off screen. */
+    @Test fun largeText() {
+        shellCommand("settings put system font_scale 1.6"); Thread.sleep(2500)
         waitForText("Beda RAM dan swap"); capture("30-large-chats"); tapText("Obrolan baru"); waitForText("Bismillah"); capture("31-large-new-chat")
         sendMessage("hapus log lama"); waitForText("rm -r logs/2026-11"); capture("32-large-approval"); tapIcon("Kembali"); tab("Proyek"); tapText("Warung Mbok Sri"); waitForText("Menu warung"); capture("33-large-project")
         tapIcon("Kembali"); tab("Artifacts"); waitForText("Kosakata minggu 1"); capture("34-large-gallery")

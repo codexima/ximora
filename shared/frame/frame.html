@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Frame</title>
-<style>html,body{margin:0;height:100%;overflow:hidden;background:transparent}iframe{display:block;border:0;width:100%;height:100%}</style></head><body>
+<!-- White behind the iframe, as in a browser: a page that sets no colors has black text, which would vanish on the dark app. Pages with a dark theme paint over it. -->
+<style>html,body{margin:0;height:100%;overflow:hidden;background:transparent}iframe{display:block;border:0;width:100%;height:100%;background:#fff}</style></head><body>
 <script nonce="__NONCE__">
 // The only page that talks to the app. The iframe is added AFTER the app hands over its port, so no other page can hand
 // over a fake port first, and a port that arrives later is ignored.

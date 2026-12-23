@@ -1,6 +1,7 @@
 package id.paimon.app.ui
 
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
@@ -58,5 +59,6 @@ fun PaimonTheme(contents: @Composable () -> Unit) {
         headlineMedium = textStyleOf(28, 34, 700), titleLarge = textStyleOf(20, 26, 700), titleMedium = textStyleOf(17, 24, 600), titleSmall = textStyleOf(15, 20, 600),
         bodyLarge = textStyleOf(16, 25), bodyMedium = textStyleOf(15, 22), bodySmall = textStyleOf(13, 18), labelLarge = textStyleOf(15, 20, 600), labelMedium = textStyleOf(13, 18, 600), labelSmall = textStyleOf(12, 16, 500),
     )
-    CompositionLocalProvider(LocalPaimonColors provides w) { MaterialTheme(colorScheme = palette, typography = typeScale, content = contents) }
+    // MaterialTheme does not set the content color, only a Surface does. Without this, text with no color of its own is black in both modes.
+    CompositionLocalProvider(LocalPaimonColors provides w, LocalContentColor provides w.ink) { MaterialTheme(colorScheme = palette, typography = typeScale, content = contents) }
 }
