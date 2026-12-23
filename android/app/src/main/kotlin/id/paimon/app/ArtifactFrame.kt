@@ -3,6 +3,7 @@ package id.paimon.app
 import android.annotation.SuppressLint
 import android.content.Context
 import android.net.Uri
+import android.view.ViewGroup
 import android.webkit.CookieManager
 import android.webkit.RenderProcessGoneDetail
 import android.webkit.WebMessage
@@ -38,6 +39,8 @@ class ArtifactFrame(c: Context, private val baseUrl: HttpUrl, private val messag
         CookieManager.getInstance().setAcceptCookie(false)
         CookieManager.getInstance().setAcceptThirdPartyCookies(this, false)
         setBackgroundColor(0)
+        // Compose measures a view without layout params as wrap_content, and a WebView then gives `height:100%` nothing, so the page stays blank.
+        layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
         webViewClient = object : WebViewClient() {
             override fun shouldInterceptRequest(v: WebView, r: WebResourceRequest): WebResourceResponse? = when {
                 r.url.toString() == framePageUrl -> framePage()

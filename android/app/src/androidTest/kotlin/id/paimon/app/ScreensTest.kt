@@ -2,7 +2,10 @@ package id.paimon.app
 
 import android.graphics.Bitmap
 import android.util.Log
+import android.view.View
+import android.view.ViewGroup
 import android.view.accessibility.AccessibilityNodeInfo
+import android.webkit.WebView
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsNode
@@ -113,12 +116,16 @@ class ScreensTest(private val theme: String) {
         InstrumentationRegistry.getArguments().getString("additionalTestOutputDir")?.let { folder -> File(folder, "$theme-$name.png").apply { parentFile?.mkdirs() }.outputStream().use { picture.compress(Bitmap.CompressFormat.PNG, 100, it) } }
         assertTrue("$theme $name, in front: $lastFront: ${issues.joinToString("; ")}", issues.isEmpty())
     }
+    private fun webViewSize(): String {
+        fun find(v: View): WebView? = v as? WebView ?: (v as? ViewGroup)?.let { g -> (0 until g.childCount).firstNotNullOfOrNull { find(g.getChildAt(it)) } }
+        var size = "no WebView"; app.runOnUiThread { find(app.activity.window.decorView)?.let { size = "WebView ${it.width}x${it.height}, page height ${it.contentHeight}, shown ${it.isShown}" } }; return size
+    }
     /** The page inside the WebView follows the phone's theme too, and its text can be read. */
     private fun checkArtifactPage() {
         val picture = screenshot(); val pixels = picture.region(app.onNodeWithTag("artifact").fetchSemanticsNode().onScreenBounds())!!
         val backdrop = luminance(backgroundOf(pixels)); val ratio = drawnContrast(pixels, .005)
         Log.i("paimon-screens", "%s artifact page: background %.2f, contrast %.1f".format(theme, backdrop, ratio))
-        assertTrue("$theme artifact page: background $backdrop, contrast $ratio", (backdrop < .2) == (theme == "dark") && ratio >= 4.5)
+        assertTrue("$theme artifact page: background $backdrop, contrast $ratio, ${webViewSize()}", (backdrop < .2) == (theme == "dark") && ratio >= 4.5)
     }
     private fun textsIn(n: SemanticsNode): List<String> = n.config.getOrNull(SemanticsProperties.Text).orEmpty().map { it.text } + n.children.flatMap(::textsIn)
     private fun onScreen() = app.onAllNodes(isRoot(), useUnmergedTree = true).fetchSemanticsNodes().flatMap(::textsIn)
