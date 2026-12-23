@@ -4,7 +4,7 @@
  */
 import { EFFORTS, MODELS, type Artifact, type Chat, type Engine, type Project, type SendInput, type State, type Step, type Turn } from "./types";
 import { seed } from "./seed";
-import tagihan from "../samples/tagihan1.html?raw";
+import tagihan from "../samples/bill1.html?raw";
 
 const KEY = "paimon-prototipe-2";
 const FIELD = "width:100%;height:50px;border:2px solid #1c2b05;border-radius:8px;background:#fff;color:#1c2b05;font:700 18px Verdana,sans-serif;padding:0 12px";

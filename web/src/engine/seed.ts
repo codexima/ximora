@@ -1,10 +1,10 @@
 /** Data contoh. Semua nama, angka, dan percakapannya karangan. */
 import { EFFORTS, MODELS, type State, type Turn } from "./types";
 import menu from "../samples/menu-index.html?raw";
-import rekap from "../samples/menu-rekap.html?raw";
-import anggaran from "../samples/anggaran.html?raw";
+import rekap from "../samples/menu-recap.html?raw";
+import anggaran from "../samples/budget.html?raw";
 import hangul from "../samples/hangul.html?raw";
-import kerangka from "../samples/kerangka.html?raw";
+import kerangka from "../samples/outline.html?raw";
 
 const MIN = 60_000, HOUR = 60 * MIN, DAY = 24 * HOUR;
 

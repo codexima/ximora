@@ -2,7 +2,7 @@ name: Android
 on:
   push:
     branches: [main]
-    paths: ["android/**", "bersama/**", ".github/workflows/android.yml"]
+    paths: ["android/**", "shared/**", ".github/workflows/android.yml"]
   workflow_dispatch:
 permissions:
   contents: read
@@ -10,7 +10,7 @@ concurrency:
   group: android-${{ github.ref }}
   cancel-in-progress: true
 jobs:
-  rakit:
+  build:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     defaults: { run: { working-directory: android } }
@@ -18,26 +18,26 @@ jobs:
       - uses: actions/checkout@v6
       - uses: actions/setup-java@v5
         with: { distribution: temurin, java-version: "21", cache: gradle }
-      - name: Kunci tetap, kalau secret-nya ada
+      - name: Fixed signing key, if the secrets exist
         env:
           KUNCI: ${{ secrets.PAIMON_KEYSTORE_B64 }}
           SANDI: ${{ secrets.PAIMON_KEYSTORE_PASSWORD }}
           ALIAS: ${{ secrets.PAIMON_KEY_ALIAS }}
         run: |
-          if [ -z "$KUNCI" ]; then echo "Pakai kunci debug sekali pakai."; exit 0; fi
+          if [ -z "$KUNCI" ]; then echo "Using a one-off debug key."; exit 0; fi
           printf %s "$KUNCI" | base64 -d > "$RUNNER_TEMP/kunci"
           { echo "PAIMON_KEYSTORE=$RUNNER_TEMP/kunci"; echo "PAIMON_KEYSTORE_PASSWORD=$SANDI"; echo "PAIMON_KEY_ALIAS=$ALIAS"; } >> "$GITHUB_ENV"
-      - run: node ../bersama/periksa.mjs
+      - run: node ../shared/check.mjs
       - run: ./gradlew :core:test :app:assembleDebug :app:lintDebug --continue
       - run: mv app/build/outputs/apk/debug/app-debug.apk "$RUNNER_TEMP/paimon-0.2.${{ github.run_number }}.apk"
       - uses: actions/upload-artifact@v7
         with: { path: "${{ runner.temp }}/paimon-0.2.${{ github.run_number }}.apk", archive: false, retention-days: 90 }
       - if: failure()
         uses: actions/upload-artifact@v7
-        with: { name: laporan, path: "android/**/build/reports/**", retention-days: 7 }
+        with: { name: reports, path: "android/**/build/reports/**", retention-days: 7 }
 
-  layar:
-    if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[layar]')
+  screens:
+    if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[screens]')
     runs-on: ubuntu-latest
     timeout-minutes: 40
     defaults: { run: { working-directory: android } }
@@ -60,14 +60,14 @@ jobs:
           nohup emulator -avd paimon -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none > "$RUNNER_TEMP/emulator.log" 2>&1 &
           for i in $(seq 1 120); do
             [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ] && break
-            if [ "$i" = 120 ] || ! kill -0 $!; then echo "Emulator nggak nyala:"; df -h / | tail -1; tail -40 "$RUNNER_TEMP/emulator.log"; exit 1; fi
+            if [ "$i" = 120 ] || ! kill -0 $!; then echo "Emulator did not start:"; df -h / | tail -1; tail -40 "$RUNNER_TEMP/emulator.log"; exit 1; fi
             sleep 5
           done
           for s in window_animation_scale transition_animation_scale animator_duration_scale; do adb shell settings put global $s 0; done
       - run: ./gradlew :app:connectedDebugAndroidTest
-      - name: Hasil tiap tes
+      - name: Result of each test
         if: always()
         run: find app/build/outputs/androidTest-results -name '*.xml' -exec cat {} + | grep -E '<testcase|<failure|^(java|kotlin|androidx|org.junit)|at id\.paimon' | cut -c1-900 || true
       - if: always()
         uses: actions/upload-artifact@v7
-        with: { name: layar, path: "android/app/build/outputs/connected_android_test_additional_output/**\nandroid/app/build/reports/androidTests/**", retention-days: 14 }
+        with: { name: screens, path: "android/app/build/outputs/connected_android_test_additional_output/**\nandroid/app/build/reports/androidTests/**", retention-days: 14 }

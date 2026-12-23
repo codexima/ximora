@@ -8,5 +8,5 @@ dependencies {
     testImplementation(kotlin("test"))
 }
 // Kasusnya sama dengan yang dipakai tes web.
-sourceSets.test { resources.srcDir("../../bersama/kasus") }
+sourceSets.test { resources.srcDir("../../shared/cases") }
 tasks.test { useJUnitPlatform(); testLogging { events("failed", "passed"); exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL } }

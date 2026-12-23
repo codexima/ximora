@@ -7,7 +7,7 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
-    "build:nouride": "tsc --noEmit && vite build --mode nouride --outDir dist-nouride && node test/ukuran.mjs dist-nouride",
+    "build:nouride": "tsc --noEmit && vite build --mode nouride --outDir dist-nouride && node test/size.mjs dist-nouride",
     "test": "node --test test/*.test.mjs",
     "fake": "npm run build:nouride && node test/fake-nouride.mjs",
     "preview": "vite preview"

@@ -11,7 +11,7 @@
 
 	redir /paimon /paimon/ 308
 	handle_path /paimon/* {
-		root * /srv/paimon-web/kini
+		root * /srv/paimon-web/current
 		encode gzip
 		header {
 			Content-Security-Policy "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob:; connect-src 'self'; frame-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
