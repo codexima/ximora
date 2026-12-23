@@ -20,13 +20,13 @@ jobs:
         with: { distribution: temurin, java-version: "21", cache: gradle }
       - name: Fixed signing key, if the secrets exist
         env:
-          KUNCI: ${{ secrets.PAIMON_KEYSTORE_B64 }}
-          SANDI: ${{ secrets.PAIMON_KEYSTORE_PASSWORD }}
+          KEYSTORE: ${{ secrets.PAIMON_KEYSTORE_B64 }}
+          PASSWORD: ${{ secrets.PAIMON_KEYSTORE_PASSWORD }}
           ALIAS: ${{ secrets.PAIMON_KEY_ALIAS }}
         run: |
-          if [ -z "$KUNCI" ]; then echo "Using a one-off debug key."; exit 0; fi
-          printf %s "$KUNCI" | base64 -d > "$RUNNER_TEMP/kunci"
-          { echo "PAIMON_KEYSTORE=$RUNNER_TEMP/kunci"; echo "PAIMON_KEYSTORE_PASSWORD=$SANDI"; echo "PAIMON_KEY_ALIAS=$ALIAS"; } >> "$GITHUB_ENV"
+          if [ -z "$KEYSTORE" ]; then echo "Using a one-off debug key."; exit 0; fi
+          printf %s "$KEYSTORE" | base64 -d > "$RUNNER_TEMP/keystore"
+          { echo "PAIMON_KEYSTORE=$RUNNER_TEMP/keystore"; echo "PAIMON_KEYSTORE_PASSWORD=$PASSWORD"; echo "PAIMON_KEY_ALIAS=$ALIAS"; } >> "$GITHUB_ENV"
       - run: node ../shared/check.mjs
       - run: ./gradlew :core:test :app:assembleDebug :app:lintDebug --continue
       - run: mv app/build/outputs/apk/debug/app-debug.apk "$RUNNER_TEMP/paimon-0.2.${{ github.run_number }}.apk"
@@ -49,14 +49,14 @@ jobs:
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
-          # Emulator minta 7 GB kosong. Yang dibuang ini bawaan mesin sekali pakai GitHub dan nggak dipakai di sini.
+          # The emulator wants 7 GB free. What is removed here ships with the disposable GitHub machine and is not used.
           sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/.ghcup /usr/local/share/powershell /usr/share/swift; df -h / | tail -1
-          # avdmanager dan emulator bisa memilih folder yang berbeda, jadi foldernya disebut.
+          # avdmanager and the emulator may pick different folders, so the folder is named.
           export ANDROID_AVD_HOME="$HOME/.android/avd"; mkdir -p "$ANDROID_AVD_HOME"
           export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools:$PATH"
-          GAMBAR="system-images;android-36;google_apis;x86_64"
-          yes 2>/dev/null | sdkmanager --install "$GAMBAR" emulator platform-tools > /dev/null
-          echo no | avdmanager create avd -n paimon -k "$GAMBAR" -d pixel_7
+          IMAGE="system-images;android-36;google_apis;x86_64"
+          yes 2>/dev/null | sdkmanager --install "$IMAGE" emulator platform-tools > /dev/null
+          echo no | avdmanager create avd -n paimon -k "$IMAGE" -d pixel_7
           nohup emulator -avd paimon -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none > "$RUNNER_TEMP/emulator.log" 2>&1 &
           for i in $(seq 1 120); do
             [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ] && break

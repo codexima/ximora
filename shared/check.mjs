@@ -1,14 +1,14 @@
-// Warna web dan app harus sama dengan colors.json. Jalankan: node shared/check.mjs
+// The web and app colors must match colors.json. Run: node shared/check.mjs
 import { readFileSync } from "node:fs";
 import assert from "node:assert/strict";
-const baca = (p) => readFileSync(new URL(p, import.meta.url), "utf8"), warna = JSON.parse(baca("colors.json"));
-const css = baca("../web/src/styles.css"), kt = baca("../android/app/src/main/kotlin/id/paimon/app/ui/Theme.kt");
-const DI_CSS = { latar: "bg", tinta: "ink", redup: "mute", garis: "line", petak: "tint", angkat: "raise", aksen: "accent", diAksen: "on", laci: "side", laciTinta: "side-ink", laciRedup: "side-mute", laciPilih: "side-hit" };
-const penuh = (h) => (h.length === 4 ? `#${[...h.slice(1)].map((c) => c + c).join("")}` : h).toLowerCase();
-for (const [nama, pasangan] of Object.entries(warna)) {
-  const m = new RegExp(`--${DI_CSS[nama]}:(?:light-dark\\((#\\w+),(#\\w+)\\)|(#\\w+))`).exec(css);
-  assert.deepEqual([penuh(m[1] ?? m[3]), penuh(m[2] ?? m[3])], pasangan, `web: ${nama}`);
-  const k = new RegExp(`\\b${nama} = warna\\(0x(\\w{6}), 0x(\\w{6})\\)`).exec(kt);
-  assert.deepEqual([`#${k?.[1]}`.toLowerCase(), `#${k?.[2]}`.toLowerCase()], pasangan, `app: ${nama}`);
+const read = (p) => readFileSync(new URL(p, import.meta.url), "utf8"), colors = JSON.parse(read("colors.json"));
+const css = read("../web/src/styles.css"), kt = read("../android/app/src/main/kotlin/id/paimon/app/ui/Theme.kt");
+const IN_CSS = { backdrop: "bg", ink: "ink", muted: "mute", hairline: "line", tile: "tint", raised: "raise", accent: "accent", onAccent: "on", drawer: "side", drawerInk: "side-ink", drawerMuted: "side-mute", drawerSelected: "side-hit" };
+const full = (h) => (h.length === 4 ? `#${[...h.slice(1)].map((c) => c + c).join("")}` : h).toLowerCase();
+for (const [name, pair] of Object.entries(colors)) {
+  const m = new RegExp(`--${IN_CSS[name]}:(?:light-dark\\((#\\w+),(#\\w+)\\)|(#\\w+))`).exec(css);
+  assert.deepEqual([full(m[1] ?? m[3]), full(m[2] ?? m[3])], pair, `web: ${name}`);
+  const k = new RegExp(`\\b${name} = color\\(0x(\\w{6}), 0x(\\w{6})\\)`).exec(kt);
+  assert.deepEqual([`#${k?.[1]}`.toLowerCase(), `#${k?.[2]}`.toLowerCase()], pair, `app: ${name}`);
 }
-console.log(`${Object.keys(warna).length} warna sama di web dan app`);
+console.log(`${Object.keys(colors).length} colors match in the web client and the app`);

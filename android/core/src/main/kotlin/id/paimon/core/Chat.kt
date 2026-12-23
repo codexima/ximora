@@ -6,92 +6,92 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
 import java.io.IOException
 
-data class Giliran(val id: String, val pertanyaan: String, val jawaban: String, val keadaan: Keadaan, val langkah: List<Langkah> = emptyList(), val artifact: List<HalamanArtifact> = emptyList(), val sibuk: String? = null, val galat: String? = null, val izin: IzinAlat? = null, val pilihan: List<String> = emptyList(), val lampiran: List<String> = emptyList())
-/** Yang mau dijalankan agent, ditunjukkan utuh sebelum tombolnya bisa dipencet. */
-data class IzinAlat(val id: String, val judul: String, val isi: String, val bisaSeterusnya: Boolean, val putusan: Putusan? = null)
+data class Exchange(val id: String, val question: String, val answer: String, val state: TurnState, val steps: List<Step> = emptyList(), val artifact: List<ArtifactPage> = emptyList(), val busy: String? = null, val failureText: String? = null, val approvals: ToolApproval? = null, val choices: List<String> = emptyList(), val attachments: List<String> = emptyList())
+/** What the agent wants to run, shown in full before its buttons can be pressed. */
+data class ToolApproval(val id: String, val title: String, val contents: String, val canAllowAlways: Boolean, val decision: Decision? = null)
 
-fun izinDari(a: IzinKawat): IzinAlat {
+fun toolApprovalOf(a: WireApproval): ToolApproval {
     val p = a.preview
-    val isi = if (p?.kind == "command") p.command else p?.hunk?.joinToString("\n") { "${it.sign} ${it.text}" } ?: p?.path ?: p?.json
-    val judul = when (p?.kind) { "command" -> "Mau menjalankan perintah"; "new_file" -> "Mau bikin file baru"; "overwrite" -> "Mau menimpa file"; "edit" -> "Mau mengubah ${p.path ?: "file"}"; else -> "Mau memakai ${a.tool}" }
-    return IzinAlat(a.id, judul, listOfNotNull(isi, a.reason).filter { it.isNotEmpty() }.joinToString("\n\n"), a.grantable)
+    val contents = if (p?.kind == "command") p.command else p?.hunk?.joinToString("\n") { "${it.sign} ${it.text}" } ?: p?.path ?: p?.json
+    val title = when (p?.kind) { "command" -> "Mau menjalankan perintah"; "new_file" -> "Mau bikin file baru"; "overwrite" -> "Mau menimpa file"; "edit" -> "Mau mengubah ${p.path ?: "file"}"; else -> "Mau memakai ${a.tool}" }
+    return ToolApproval(a.id, title, listOfNotNull(contents, a.reason).filter { it.isNotEmpty() }.joinToString("\n\n"), a.grantable)
 }
 
-data class ChatState(val giliran: List<Giliran> = emptyList(), val nyambung: Boolean = false, val pesan: String? = null)
+data class ChatState(val exchanges: List<Exchange> = emptyList(), val connected: Boolean = false, val message: String? = null)
 
-/** Satu obrolan yang terbuka: riwayat ditambah aliran langsung, tanpa dobel. */
-class Chat(private val nouride: Nouride, private val agent: String, private val aliran: EventStream = EventStream(nouride), sesiAwal: String? = null) {
-    private val hidup = linkedMapOf<String, TurnHidup>()
-    private val sibuk = mutableMapOf<String, String>()
-    private val izin = mutableMapOf<String, IzinAlat>()
-    @Volatile private var riwayat = emptyList<TurnKawat>()
-    private var tempat: Pair<String, String>? = null
-    var sesi: String? = sesiAwal; private set
-    private val _layar = MutableStateFlow(ChatState())
-    val layar: StateFlow<ChatState> = _layar
+/** One open chat: its history plus the live stream, without duplicates. */
+class Chat(private val nouride: Nouride, private val agent: String, private val eventStream: EventStream = EventStream(nouride), initialSession: String? = null) {
+    private val live = linkedMapOf<String, LiveTurn>()
+    private val busy = mutableMapOf<String, String>()
+    private val approvals = mutableMapOf<String, ToolApproval>()
+    @Volatile private var history = emptyList<WireTurn>()
+    private var place: Pair<String, String>? = null
+    var session: String? = initialSession; private set
+    private val _state = MutableStateFlow(ChatState())
+    val state: StateFlow<ChatState> = _state
 
-    suspend fun kirim(teks: String, berkas: List<Berkas> = emptyList()): Terkirim =
-        nouride.kirim(teks, sesi, agent, if (berkas.isEmpty()) emptyList() else nouride.unggah(berkas)).also { sesi = it.sessionId }
-    suspend fun hentikan() { tempat?.let { (chat, gateway) -> nouride.hentikan(chat, gateway, agent) } }
-    suspend fun jawab(id: String, putusan: Putusan) {
-        nouride.jawabIzin(id, putusan)
-        synchronized(izin) { izin[id]?.let { izin[id] = it.copy(putusan = putusan) } }
-        _layar.update { l -> l.copy(giliran = l.giliran.map { g -> if (g.izin?.id == id) g.copy(izin = g.izin.copy(putusan = putusan)) else g }) }
+    suspend fun send(text: String, files: List<Upload> = emptyList()): Sent =
+        nouride.send(text, session, agent, if (files.isEmpty()) emptyList() else nouride.upload(files)).also { session = it.sessionId }
+    suspend fun stopTurn() { place?.let { (chat, gateway) -> nouride.stopTurn(chat, gateway, agent) } }
+    suspend fun respond(id: String, decision: Decision) {
+        nouride.answerApproval(id, decision)
+        synchronized(approvals) { approvals[id]?.let { approvals[id] = it.copy(decision = decision) } }
+        _state.update { l -> l.copy(exchanges = l.exchanges.map { g -> if (g.approvals?.id == id) g.copy(approvals = g.approvals.copy(decision = decision)) else g }) }
     }
 
-    /** Riwayat diambil sesudah aliran terbuka, jadi tidak ada baris yang jatuh di antaranya. */
-    suspend fun ikuti(sesi: String, chatId: String, gateway: String) {
-        this.sesi = sesi; tempat = chatId to gateway
-        var gagal = 0
+    /** History is fetched after the stream opens, so no row falls between the two. */
+    suspend fun follow(session: String, chatId: String, gateway: String) {
+        this.session = session; place = chatId to gateway
+        var failures = 0
         while (true) try {
-            // Selama tidak diikuti, barisnya terlewat: mulai bersih, `muat` mengisinya lagi.
-            hidup.clear(); sibuk.clear()
-            aliran.ikuti(chatId, gateway).collect { k ->
+            // Rows are missed while nobody follows: start clean, and `load` fills them in again.
+            live.clear(); busy.clear()
+            eventStream.follow(chatId, gateway).collect { k ->
                 when (k) {
-                    Kabar.Nyambung -> { muat(sesi); gagal = 0; _layar.update { it.copy(nyambung = true, pesan = null) } }
-                    Kabar.MuatUlang -> { hidup.clear(); sibuk.clear(); muat(sesi) }
-                    is Kabar.Datang -> datang(sesi, k.baris)
-                    is Kabar.Sibuk -> sibuk[k.turnId] = k.teks
-                    is Kabar.Putus -> _layar.update { it.copy(nyambung = false, pesan = k.sebab) }
+                    StreamEvent.Connected -> { load(session); failures = 0; _state.update { it.copy(connected = true, message = null) } }
+                    StreamEvent.Reload -> { live.clear(); busy.clear(); load(session) }
+                    is StreamEvent.Arrived -> onRow(session, k.rows)
+                    is StreamEvent.Busy -> busy[k.turnId] = k.text
+                    is StreamEvent.Disconnected -> _state.update { it.copy(connected = false, message = k.cause) }
                 }
-                ambilIzin()
-                gambar()
+                fetchApprovals()
+                render()
             }
-        } catch (e: TokenDitolak) { throw e } catch (e: IOException) {
-            // Alirannya terbuka tapi riwayatnya gagal diambil: yang sudah tergambar tetap, lalu ulang dari awal.
-            _layar.update { it.copy(nyambung = false, pesan = e.message ?: "Sambungannya putus.") }
-            aliran.tunggu(gagal++)
+        } catch (e: TokenRejected) { throw e } catch (e: IOException) {
+            // The stream is open but its history couldn't be fetched: keep what is drawn, then start over.
+            _state.update { it.copy(connected = false, message = e.message ?: "Sambungannya putus.") }
+            eventStream.waitBeforeRetry(failures++)
         }
     }
 
-    private suspend fun datang(sesi: String, b: Baris) {
+    private suspend fun onRow(session: String, b: EventRow) {
         val id = b.turnId ?: return
-        sibuk.remove(id)
-        // Baris susulan dari turn yang sudah selesai (`usage`, `compact`) tidak membuka turn baru.
-        if (id !in hidup && riwayat.any { it.id == id }) return
-        val t = hidup.getOrPut(id) { TurnHidup(id) }
-        if (!t.ambil(b)) return
-        // Pilihan jawaban dan lampiran cuma ada di riwayat, jadi turn yang selesai dibaca ulang dari sana.
-        if (b.kind == "turn" && t.keadaan != Keadaan.Jalan) { gambar(); for (n in 0..1) { delay(150L * n); coba { riwayat = nouride.riwayat(sesi) }; if (riwayat.any { it.id == id }) { hidup.remove(id); break } } }
+        busy.remove(id)
+        // Late rows from a finished turn (`usage`, `compact`) don't open a new turn.
+        if (id !in live && history.any { it.id == id }) return
+        val t = live.getOrPut(id) { LiveTurn(id) }
+        if (!t.absorb(b)) return
+        // Suggested replies and attachments only exist in history, so a finished turn is read again from there.
+        if (b.kind == "turn" && t.state != TurnState.Running) { render(); for (n in 0..1) { delay(150L * n); attempt { history = nouride.history(session) }; if (history.any { it.id == id }) { live.remove(id); break } } }
     }
-    /** Juga buat obrolan yang dibuka waktu izinnya sudah ditunggu: permintaannya tidak datang lagi lewat aliran. */
-    private suspend fun ambilIzin() { for (t in hidup.values.filter { it.keadaan == Keadaan.Jalan }) t.bacaan().tungguIzin?.let { id -> if (synchronized(izin) { id !in izin }) coba { izinDari(nouride.izin(id)).let { synchronized(izin) { izin[id] = it } } } } }
-    /** Gagalnya boleh dilewatkan: yang sudah tergambar tetap benar, cuma kurang lengkap. */
-    private suspend fun coba(kerja: suspend () -> Unit) { try { kerja() } catch (e: TokenDitolak) { throw e } catch (_: IOException) {} }
+    /** Also for a chat opened while its approval is already waiting: that request doesn't come through the stream again. */
+    private suspend fun fetchApprovals() { for (t in live.values.filter { it.state == TurnState.Running }) t.summary().awaitingApproval?.let { id -> if (synchronized(approvals) { id !in approvals }) attempt { toolApprovalOf(nouride.approvals(id)).let { synchronized(approvals) { approvals[id] = it } } } } }
+    /** A failure here can be skipped: what is drawn stays correct, only less complete. */
+    private suspend fun attempt(block: suspend () -> Unit) { try { block() } catch (e: TokenRejected) { throw e } catch (_: IOException) {} }
 
-    private suspend fun muat(sesi: String) {
-        riwayat = nouride.riwayat(sesi)
-        val t = nouride.yangJalan(sesi) ?: return
-        // Yang sedang jalan, atau selesai persis di antara dua permintaan tadi, tidak ada di riwayat: dibaca dari awal turn.
-        if (t.id in hidup || riwayat.any { it.id == t.id }) return
-        val baru = TurnHidup(t.id); var sejak = 0L
-        do { val h = nouride.baris("turn" to t.id, "since" to "$sejak", "limit" to "1000"); h.events.forEach(baru::ambil); val maju = h.next > sejak; sejak = h.next } while (h.events.size == 1000 && maju)
-        hidup[t.id] = baru
+    private suspend fun load(session: String) {
+        history = nouride.history(session)
+        val t = nouride.liveTurn(session) ?: return
+        // A turn that is running, or that finished exactly between those two requests, isn't in history: read it from its start.
+        if (t.id in live || history.any { it.id == t.id }) return
+        val fresh = LiveTurn(t.id); var since = 0L
+        do { val h = nouride.rows("turn" to t.id, "since" to "$since", "limit" to "1000"); h.events.forEach(fresh::absorb); val advanced = h.next > since; since = h.next } while (h.events.size == 1000 && advanced)
+        live[t.id] = fresh
     }
 
-    private fun gambar() {
-        val lama = riwayat.filter { it.id !in hidup }.sortedBy { it.startedAt }.map { t -> baca(t.steps, true).let { Giliran(t.id, if (t.system) "" else t.prompt, t.reply, keadaanDari(t.status), it.langkah, it.artifact, galat = t.error, pilihan = t.question?.choices.orEmpty(), lampiran = t.attachments.filter { f -> f.direction == "in" }.map { f -> f.name }) } }
-        val baru = hidup.values.filter { !it.sampingan }.map { t -> t.bacaan().let { Giliran(t.id, t.pertanyaan, t.jawaban, t.keadaan, it.langkah, it.artifact, sibuk[t.id].takeIf { _ -> t.keadaan == Keadaan.Jalan }, t.galat, it.tungguIzin?.let { id -> synchronized(izin) { izin[id] } }) } }
-        _layar.update { it.copy(giliran = lama + baru) }
+    private fun render() {
+        val older = history.filter { it.id !in live }.sortedBy { it.startedAt }.map { t -> summarize(t.steps, true).let { Exchange(t.id, if (t.system) "" else t.prompt, t.reply, turnStateOf(t.status), it.steps, it.artifact, failureText = t.error, choices = t.question?.choices.orEmpty(), attachments = t.attachments.filter { f -> f.direction == "in" }.map { f -> f.name }) } }
+        val fresh = live.values.filter { !it.isSide }.map { t -> t.summary().let { Exchange(t.id, t.question, t.answer, t.state, it.steps, it.artifact, busy[t.id].takeIf { _ -> t.state == TurnState.Running }, t.failureText, it.awaitingApproval?.let { id -> synchronized(approvals) { approvals[id] } }) } }
+        _state.update { it.copy(exchanges = older + fresh) }
     }
 }

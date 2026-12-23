@@ -2,83 +2,83 @@ package id.paimon.core
 
 import java.net.URLDecoder
 
-/** Dari kejadian Nouride ke obrolan yang digambar. Aturannya sama dengan `reduce.ts` di web, dan tesnya sama. */
-enum class Keadaan { Jalan, Beres, Gagal, Dihentikan }
+/** From Nouride events to the chat that gets drawn. The rules match `reduce.ts` on the web, and so do the tests. */
+enum class TurnState { Running, Done, Failed, Stopped }
 
-data class Langkah(val id: Long, val teks: String, val keadaan: Keadaan, val rinci: String? = null)
-data class HalamanArtifact(val agent: String, val path: String) {
-    /** Satu artifact satu folder: `artifacts/<nama>/…`, selain itu filenya sendiri. */
+data class Step(val id: Long, val text: String, val state: TurnState, val detail: String? = null)
+data class ArtifactPage(val agent: String, val path: String) {
+    /** One artifact is one folder: `artifacts/<name>/…`, or else the file itself. */
     val id: String get() = path.split("/").let { "$agent:" + if (it[0] == "artifacts" && it.size > 2) it[1] else path }
-    val nama: String get() = path.split("/").let { if (it[0] == "artifacts" && it.size > 2) it[1] else it.last() }
+    val name: String get() = path.split("/").let { if (it[0] == "artifacts" && it.size > 2) it[1] else it.last() }
 }
-data class Bacaan(val langkah: List<Langkah>, val artifact: List<HalamanArtifact>, val tungguIzin: String?)
+data class Summary(val steps: List<Step>, val artifact: List<ArtifactPage>, val awaitingApproval: String?)
 
-fun artifactDari(page: String?): HalamanArtifact? {
+fun artifactOf(page: String?): ArtifactPage? {
     val m = Regex("^/artifacts/([^/?#]+)/([^?#]+)$").find(page ?: return null) ?: return null
-    fun buka(s: String) = URLDecoder.decode(s.replace("+", "%2B"), "UTF-8")
-    return runCatching { HalamanArtifact(buka(m.groupValues[1]), m.groupValues[2].split("/").joinToString("/") { buka(it) }) }.getOrNull()
+    fun decode(s: String) = URLDecoder.decode(s.replace("+", "%2B"), "UTF-8")
+    return runCatching { ArtifactPage(decode(m.groupValues[1]), m.groupValues[2].split("/").joinToString("/") { decode(it) }) }.getOrNull()
 }
 
-fun baca(daftar: List<LangkahKawat>, selesai: Boolean): Bacaan {
-    val hasil = mutableListOf<Langkah>()
-    val terbuka = mutableMapOf<String, Int>()
-    val halaman = linkedMapOf<String, HalamanArtifact>()
-    var tunggu: String? = null
-    for (s in daftar) when (s.kind) {
-        "tool" -> { hasil += Langkah(s.seq, s.text, Keadaan.Jalan); s.callId?.let { terbuka[it] = hasil.lastIndex } }
+fun summarize(entries: List<WireStep>, finished: Boolean): Summary {
+    val results = mutableListOf<Step>()
+    val openItems = mutableMapOf<String, Int>()
+    val pages = linkedMapOf<String, ArtifactPage>()
+    var waitBeforeRetry: String? = null
+    for (s in entries) when (s.kind) {
+        "tool" -> { results += Step(s.seq, s.text, TurnState.Running); s.callId?.let { openItems[it] = results.lastIndex } }
         "tool_done" -> {
-            // `exit` itu perintah yang jalan dan menjawab tidak, bukan kegagalan alatnya.
-            val gagal = s.outcome?.let { it != "ok" && it != "exit" } ?: s.error
-            val akhir = if (gagal) Keadaan.Gagal else Keadaan.Beres
-            val i = s.callId?.let(terbuka::remove)
-            if (i != null) hasil[i] = hasil[i].copy(keadaan = akhir, rinci = s.text) else hasil += Langkah(s.seq, s.text, akhir)
-            artifactDari(s.page)?.let { halaman.putIfAbsent(it.id, it) }
-            tunggu = null
+            // `exit` is a command that ran and answered no, not a failure of the tool.
+            val failures = s.outcome?.let { it != "ok" && it != "exit" } ?: s.error
+            val last = if (failures) TurnState.Failed else TurnState.Done
+            val i = s.callId?.let(openItems::remove)
+            if (i != null) results[i] = results[i].copy(state = last, detail = s.text) else results += Step(s.seq, s.text, last)
+            artifactOf(s.page)?.let { pages.putIfAbsent(it.id, it) }
+            waitBeforeRetry = null
         }
-        "waiting" -> { tunggu = s.approvalId; hasil += Langkah(s.seq, s.text, Keadaan.Beres) }
-        "note", "retry", "compact", "reasoning" -> hasil += Langkah(s.seq, s.text.lineSequence().firstOrNull().orEmpty().take(160), Keadaan.Beres)
+        "waiting" -> { waitBeforeRetry = s.approvalId; results += Step(s.seq, s.text, TurnState.Done) }
+        "note", "retry", "compact", "reasoning" -> results += Step(s.seq, s.text.lineSequence().firstOrNull().orEmpty().take(160), TurnState.Done)
     }
-    if (selesai) for (i in terbuka.values) hasil[i] = hasil[i].copy(keadaan = Keadaan.Gagal)
-    return Bacaan(hasil, halaman.values.toList(), tunggu)
+    if (finished) for (i in openItems.values) results[i] = results[i].copy(state = TurnState.Failed)
+    return Summary(results, pages.values.toList(), waitBeforeRetry)
 }
 
-fun keadaanDari(status: String?): Keadaan = when (status) { "running" -> Keadaan.Jalan; "failed" -> Keadaan.Gagal; "cancelled", "interrupted" -> Keadaan.Dihentikan; else -> Keadaan.Beres }
+fun turnStateOf(status: String?): TurnState = when (status) { "running" -> TurnState.Running; "failed" -> TurnState.Failed; "cancelled", "interrupted" -> TurnState.Stopped; else -> TurnState.Done }
 
-private val JENIS_LANGKAH = setOf("reasoning", "tool", "tool_done", "note", "waiting", "steer", "steer_reply", "retry", "compact")
+private val STEP_KINDS = setOf("reasoning", "tool", "tool_done", "note", "waiting", "steer", "steer_reply", "retry", "compact")
 
-/** Turn yang sedang jalan. Baris yang sama boleh datang dua kali (putar ulang, sambung lagi). */
-class TurnHidup(val id: String) {
-    private val baris = sortedMapOf<Long, LangkahKawat>()
+/** A turn that is running. The same row may arrive twice (replay, reconnect). */
+class LiveTurn(val id: String) {
+    private val rows = sortedMapOf<Long, WireStep>()
     private var seq = 0L
-    var jawaban = ""; private set
-    var pertanyaan = ""; private set
+    var answer = ""; private set
+    var question = ""; private set
     var messageId: String? = null; private set
-    var galat: String? = null; private set
-    var keadaan = Keadaan.Jalan; private set
-    /** Kerja delegasi di chat yang sama (`via` pada awalnya): bukan bagian obrolannya. */
-    var sampingan = false; private set
+    var failureText: String? = null; private set
+    var state = TurnState.Running; private set
+    /** Delegated work in the same chat (`via` at its start): not part of the conversation. */
+    var isSide = false; private set
 
-    fun ambil(b: Baris): Boolean {
+    fun absorb(b: EventRow): Boolean {
         if (b.seq <= seq) return false
         seq = b.seq
         val d = b.data
         when {
-            b.kind == "turn" && d.kata("phase") == "start" -> { pertanyaan = d.kata("prompt").orEmpty(); messageId = d.kata("messageId"); sampingan = d.kata("via") != null }
+            b.kind == "turn" && d.str("phase") == "start" -> { question = d.str("prompt").orEmpty(); messageId = d.str("messageId"); isSide = d.str("via") != null }
             b.kind == "turn" -> {
-                keadaan = if (d.kata("phase") == "note") Keadaan.Beres else keadaanDari(d.kata("status"))
-                galat = d.kata("error")
-                if (pertanyaan.isEmpty()) pertanyaan = d.kata("prompt").orEmpty()
-                // Yang di baris akhir dipotong 4.000 huruf: pakai cuma kalau memang utuh.
-                val utuh = d.kata("reply").orEmpty()
-                val panjang = d.angka("replyChars")
-                if (utuh.isNotEmpty() && (panjang == null || panjang == utuh.length.toLong())) jawaban = utuh
+                state = if (d.str("phase") == "note") TurnState.Done else turnStateOf(d.str("status"))
+                failureText = d.str("error")
+                if (question.isEmpty()) question = d.str("prompt").orEmpty()
+                // The reply in the last row is cut at 4,000 characters: use it only when it is complete.
+                val fullReply = d.str("reply").orEmpty()
+                val replyLength = d.num("replyChars")
+                if (fullReply.isNotEmpty() && (replyLength == null || replyLength == fullReply.length.toLong())) answer = fullReply
             }
-            // Disambung di posisi `from`: Nouride boleh mengganti ekornya.
-            b.kind == "reply" -> jawaban = jawaban.take((d.angka("from") ?: 0).toInt()) + d.kata("text").orEmpty()
-            b.kind == "unstep" -> d["steps"].daftarAngka().forEach(baris::remove)
-            b.kind in JENIS_LANGKAH -> d.angka("step")?.let { baris[it] = json.decodeFromJsonElement(LangkahKawat.serializer(), d).copy(seq = it, at = b.at, kind = b.kind) }
+            // Joined at position `from`: Nouride may replace the tail.
+            b.kind == "reply" -> answer = answer.take((d.num("from") ?: 0).toInt()) + d.str("text").orEmpty()
+            b.kind == "unstep" -> d["steps"].numberList().forEach(rows::remove)
+            b.kind in STEP_KINDS -> d.num("step")?.let { rows[it] = json.decodeFromJsonElement(WireStep.serializer(), d).copy(seq = it, at = b.at, kind = b.kind) }
         }
         return true
     }
-    fun bacaan() = baca(baris.values.toList(), keadaan != Keadaan.Jalan)
+    fun summary() = summarize(rows.values.toList(), state != TurnState.Running)
 }

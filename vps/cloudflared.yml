@@ -9,18 +9,18 @@ originRequest:
       - AUD_TAG
 
 ingress:
-  # File artifact: dijaga tiket Nouride, tidak lewat Access.
+  # Artifact files: guarded by Nouride tickets, not by Access.
   - hostname: paimon.DOMAINMU
     path: ^/artifact/[0-9a-f]{64}/([^/\\.][^/\\]*/)*[^/\\.][^/\\]*$
     service: http://127.0.0.1:18254
     originRequest:
       access:
         required: false
-  # Web PAIMON: file statis dari Caddy.
+  # PAIMON web client: static files from Caddy.
   - hostname: paimon.DOMAINMU
     path: ^/paimon(/|$)
     service: http://127.0.0.1:18260
-  # Sisanya Nouride.
+  # Everything else is Nouride.
   - hostname: paimon.DOMAINMU
     service: http://127.0.0.1:18254
   - service: http_status:404

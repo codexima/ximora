@@ -18,15 +18,15 @@ import org.json.JSONObject
 import java.security.SecureRandom
 
 /**
- * WebView khusus artifact. Nouride cuma mau menyajikan halaman artifact ke dalam iframe, di halaman yang alamatnya sama.
- * Halaman itu `frame.html` dari dalam APK, dijawab lewat `shouldInterceptRequest` pada alamat Nouride.
+ * The WebView for artifacts. Nouride only serves an artifact page into an iframe, on a page with the same address.
+ * That page is `frame.html` from inside the APK, answered through `shouldInterceptRequest` at Nouride's address.
  */
 @SuppressLint("ViewConstructor", "SetJavaScriptEnabled")
-class ArtifactFrame(c: Context, private val alamat: HttpUrl, private val pesan: (jenis: String, isi: String?) -> Unit) : WebView(c) {
-    private val asal = "${alamat.scheme}://${alamat.host}" + if (alamat.port == HttpUrl.defaultPort(alamat.scheme)) "" else ":${alamat.port}"
-    private val induk = "$asal/__paimon/frame.html"
-    private var tujuan: Triple<HttpUrl, String, String>? = null
-    private var jalur: WebMessagePort? = null
+class ArtifactFrame(c: Context, private val baseUrl: HttpUrl, private val message: (kind: String, contents: String?) -> Unit) : WebView(c) {
+    private val origin = "${baseUrl.scheme}://${baseUrl.host}" + if (baseUrl.port == HttpUrl.defaultPort(baseUrl.scheme)) "" else ":${baseUrl.port}"
+    private val framePageUrl = "$origin/__paimon/frame.html"
+    private var target: Triple<HttpUrl, String, String>? = null
+    private var port: WebMessagePort? = null
 
     init {
         settings.apply {
@@ -40,43 +40,43 @@ class ArtifactFrame(c: Context, private val alamat: HttpUrl, private val pesan: 
         setBackgroundColor(0)
         webViewClient = object : WebViewClient() {
             override fun shouldInterceptRequest(v: WebView, r: WebResourceRequest): WebResourceResponse? = when {
-                r.url.toString() == induk -> bingkai()
-                "${r.url.scheme}://${r.url.authority}" == asal && r.url.path?.startsWith("/artifact/") == true -> null
+                r.url.toString() == framePageUrl -> framePage()
+                "${r.url.scheme}://${r.url.authority}" == origin && r.url.path?.startsWith("/artifact/") == true -> null
                 else -> WebResourceResponse("text/plain", "utf-8", 403, "Ditutup", emptyMap(), "".byteInputStream())
             }
-            /** Halaman induk tidak pernah pindah. Di dalam iframe, cuma sesama halaman artifact. */
+            /** The parent page never navigates. Inside the iframe, only other artifact pages are allowed. */
             override fun shouldOverrideUrlLoading(v: WebView, r: WebResourceRequest): Boolean {
-                val sesama = "${r.url.scheme}://${r.url.authority}" == asal && r.url.path?.startsWith("/artifact/") == true
-                if (!sesama && r.hasGesture()) pesan("tautan", r.url.toString())
-                return r.isForMainFrame || !sesama
+                val sameOrigin = "${r.url.scheme}://${r.url.authority}" == origin && r.url.path?.startsWith("/artifact/") == true
+                if (!sameOrigin && r.hasGesture()) message("link", r.url.toString())
+                return r.isForMainFrame || !sameOrigin
             }
-            override fun onPageFinished(v: WebView, url: String) { if (url == induk) serahkan() }
-            override fun onReceivedHttpError(v: WebView, r: WebResourceRequest, e: WebResourceResponse) { if (r.url.path?.startsWith("/artifact/") == true) pesan("gagal", "${e.statusCode}") }
-            override fun onReceivedError(v: WebView, r: WebResourceRequest, e: WebResourceError) { if (r.url.path?.startsWith("/artifact/") == true) pesan("gagal", e.description.toString()) }
-            override fun onRenderProcessGone(v: WebView, d: RenderProcessGoneDetail): Boolean { pesan("mati", null); return true }
+            override fun onPageFinished(v: WebView, url: String) { if (url == framePageUrl) handOver() }
+            override fun onReceivedHttpError(v: WebView, r: WebResourceRequest, e: WebResourceResponse) { if (r.url.path?.startsWith("/artifact/") == true) message("failed", "${e.statusCode}") }
+            override fun onReceivedError(v: WebView, r: WebResourceRequest, e: WebResourceError) { if (r.url.path?.startsWith("/artifact/") == true) message("failed", e.description.toString()) }
+            override fun onRenderProcessGone(v: WebView, d: RenderProcessGoneDetail): Boolean { message("crashed", null); return true }
         }
     }
 
-    fun buka(src: HttpUrl, kanal: String, judul: String) { tujuan = Triple(src, kanal, judul); jalur?.close(); jalur = null; loadUrl(induk) }
+    fun show(src: HttpUrl, channel: String, title: String) { target = Triple(src, channel, title); port?.close(); port = null; loadUrl(framePageUrl) }
 
-    private fun bingkai(): WebResourceResponse {
-        val nonce = kanalBaru()
+    private fun framePage(): WebResourceResponse {
+        val nonce = newChannel()
         val html = context.assets.open("frame.html").use { it.readBytes().decodeToString() }.replace("__NONCE__", nonce)
-        val aturan = "default-src 'none'; script-src 'nonce-$nonce'; style-src 'unsafe-inline'; frame-src $asal/artifact/; base-uri 'none'; form-action 'none'"
-        return WebResourceResponse("text/html", "utf-8", 200, "OK", mapOf("Content-Security-Policy" to aturan, "Cache-Control" to "no-store"), html.byteInputStream())
+        val policy = "default-src 'none'; script-src 'nonce-$nonce'; style-src 'unsafe-inline'; frame-src $origin/artifact/; base-uri 'none'; form-action 'none'"
+        return WebResourceResponse("text/html", "utf-8", 200, "OK", mapOf("Content-Security-Policy" to policy, "Cache-Control" to "no-store"), html.byteInputStream())
     }
 
-    /** Jalur bicaranya sepasang port: ujung satunya cuma sampai ke halaman induk di alamat ini, tidak ke iframe mana pun. */
-    private fun serahkan() {
-        val (src, kanal, judul) = tujuan ?: return
-        if (jalur != null) return
-        val (sini, sana) = createWebMessageChannel().let { it[0] to it[1] }
-        jalur = sini
-        sini.setWebMessageCallback(object : WebMessagePort.WebMessageCallback() {
-            override fun onMessage(p: WebMessagePort, m: WebMessage) { val j = runCatching { JSONObject(m.data ?: "") }.getOrNull() ?: return; pesan(j.optString("jenis"), j.optString("isi").ifEmpty { null }) }
+    /** They talk over a pair of ports: the far end only reaches the parent page at this address, never an iframe. */
+    private fun handOver() {
+        val (src, channel, title) = target ?: return
+        if (port != null) return
+        val (localEnd, remoteEnd) = createWebMessageChannel().let { it[0] to it[1] }
+        port = localEnd
+        localEnd.setWebMessageCallback(object : WebMessagePort.WebMessageCallback() {
+            override fun onMessage(p: WebMessagePort, m: WebMessage) { val j = runCatching { JSONObject(m.data ?: "") }.getOrNull() ?: return; message(j.optString("kind"), j.optString("payload").ifEmpty { null }) }
         })
-        postWebMessage(WebMessage(JSONObject().put("src", src.toString()).put("kanal", kanal).put("judul", judul).toString(), arrayOf(sana)), Uri.parse(asal))
+        postWebMessage(WebMessage(JSONObject().put("src", src.toString()).put("channel", channel).put("title", title).toString(), arrayOf(remoteEnd)), Uri.parse(origin))
     }
 
-    companion object { private val acak = SecureRandom(); fun kanalBaru() = ByteArray(16).also(acak::nextBytes).joinToString("") { "%02x".format(it) } }
+    companion object { private val secureRandom = SecureRandom(); fun newChannel() = ByteArray(16).also(secureRandom::nextBytes).joinToString("") { "%02x".format(it) } }
 }

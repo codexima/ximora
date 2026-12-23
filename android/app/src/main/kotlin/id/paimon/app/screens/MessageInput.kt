@@ -51,53 +51,53 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import id.paimon.app.R
-import id.paimon.app.ui.Ikon
+import id.paimon.app.ui.AppIcon
 import id.paimon.app.ui.LocalPaimonColors
-import id.paimon.app.ui.TombolIkon
-import id.paimon.core.Berkas
-import id.paimon.core.Proyek
+import id.paimon.app.ui.AppIconButton
+import id.paimon.core.Upload
+import id.paimon.core.Project
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.IOException
 
-/** Dibaca waktu dikirim, bukan waktu dipilih, supaya file besar tidak menetap di memori. */
-suspend fun bacaBerkas(c: Context, alamat: List<Uri>): List<Berkas> = withContext(Dispatchers.IO) {
-    var sisa = 100L * 1024 * 1024
-    alamat.map { u ->
-        sisa -= ukuran(c, u); if (sisa < 0) throw IOException("File-nya kebesaran. Sekali kirim paling banyak 100 MB.")
-        Berkas(namaBerkas(c, u), c.contentResolver.getType(u) ?: "application/octet-stream", c.contentResolver.openInputStream(u)?.use { it.readBytes() } ?: throw IOException("File-nya nggak bisa dibaca."))
+/** Read when sending, not when picking, so large files don't stay in memory. */
+suspend fun readUploads(c: Context, uris: List<Uri>): List<Upload> = withContext(Dispatchers.IO) {
+    var budget = 100L * 1024 * 1024
+    uris.map { u ->
+        budget -= uploadSize(c, u); if (budget < 0) throw IOException("File-nya kebesaran. Sekali kirim paling banyak 100 MB.")
+        Upload(uploadName(c, u), c.contentResolver.getType(u) ?: "application/octet-stream", c.contentResolver.openInputStream(u)?.use { it.readBytes() } ?: throw IOException("File-nya nggak bisa dibaca."))
     }
 }
-private fun ukuran(c: Context, u: Uri) = c.contentResolver.query(u, arrayOf(OpenableColumns.SIZE), null, null, null)?.use { if (it.moveToFirst() && !it.isNull(0)) it.getLong(0) else 0L } ?: 0L
-fun namaBerkas(c: Context, u: Uri) = c.contentResolver.query(u, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { if (it.moveToFirst()) it.getString(0) else null } ?: u.lastPathSegment ?: "file"
+private fun uploadSize(c: Context, u: Uri) = c.contentResolver.query(u, arrayOf(OpenableColumns.SIZE), null, null, null)?.use { if (it.moveToFirst() && !it.isNull(0)) it.getLong(0) else 0L } ?: 0L
+fun uploadName(c: Context, u: Uri) = c.contentResolver.query(u, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { if (it.moveToFirst()) it.getString(0) else null } ?: u.lastPathSegment ?: "file"
 
 /**
- * Kotak pesan. `kirim` mengembalikan true kalau pesannya sampai; kalau tidak, tulisannya dikembalikan ke kotak dan tidak
- * ada yang dikirim ulang diam-diam.
+ * The message box. `send` returns normally when the message arrived; otherwise the text goes back into the box, and
+ * nothing is resent silently.
  */
 @Composable
-fun MessageInput(p: Pemandu, petunjuk: String, modifier: Modifier = Modifier, jalan: Boolean = false, proyek: Proyek? = null, daftarProyek: List<Proyek>? = null, pilihProyek: (String?) -> Unit = {}, henti: () -> Unit = {}, kirim: suspend (String, List<Berkas>) -> Unit) {
-    val w = LocalPaimonColors.current; val c = LocalContext.current; val gaya = MaterialTheme.typography
-    var teks by rememberSaveable { mutableStateOf("") }; val berkas = remember { mutableStateListOf<Uri>() }; var sibuk by remember { mutableStateOf(false) }
-    val ambil = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { berkas += it.filter { u -> u !in berkas } }
-    val siap = !sibuk && (teks.isNotBlank() || berkas.isNotEmpty())
-    fun lepas() {
-        val t = teks.trim(); val b = berkas.toList(); teks = ""; berkas.clear(); sibuk = true
-        p.coba({ if (teks.isEmpty()) teks = t; if (berkas.isEmpty()) berkas += b; sibuk = false }) { kirim(t, bacaBerkas(c, b)); sibuk = false }
+fun MessageInput(p: Navigator, hint: String, modifier: Modifier = Modifier, isRunning: Boolean = false, project: Project? = null, projectChoices: List<Project>? = null, onPickProject: (String?) -> Unit = {}, onStop: () -> Unit = {}, send: suspend (String, List<Upload>) -> Unit) {
+    val w = LocalPaimonColors.current; val c = LocalContext.current; val type = MaterialTheme.typography
+    var text by rememberSaveable { mutableStateOf("") }; val files = remember { mutableStateListOf<Uri>() }; var busy by remember { mutableStateOf(false) }
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { files += it.filter { u -> u !in files } }
+    val ready = !busy && (text.isNotBlank() || files.isNotEmpty())
+    fun submitDraft() {
+        val t = text.trim(); val b = files.toList(); text = ""; files.clear(); busy = true
+        p.attempt({ if (text.isEmpty()) text = t; if (files.isEmpty()) files += b; busy = false }) { send(t, readUploads(c, b)); busy = false }
     }
-    Column(modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(w.angkat).border(1.dp, w.garis, RoundedCornerShape(24.dp)).padding(6.dp)) {
-        if (berkas.isNotEmpty()) Row(Modifier.horizontalScroll(rememberScrollState()).padding(start = 8.dp, top = 4.dp), Arrangement.spacedBy(6.dp)) { berkas.forEach { u -> Row(Modifier.clip(RoundedCornerShape(14.dp)).background(w.petak).padding(start = 12.dp), verticalAlignment = Alignment.CenterVertically) { val nama = remember(u) { namaBerkas(c, u) }; Text(nama, Modifier.widthIn(max = 200.dp), style = gaya.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis); TombolIkon(R.drawable.ic_close, "Lepas $nama") { berkas -= u } } } }
-        BasicTextField(teks, { teks = it }, Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(horizontal = 12.dp, vertical = 12.dp).testTag("kotak-pesan").semantics { contentDescription = petunjuk }, maxLines = 7, textStyle = gaya.bodyLarge.copy(color = w.tinta), cursorBrush = SolidColor(w.aksen), keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences), decorationBox = { d -> Box { if (teks.isEmpty()) Text(petunjuk, color = w.redup, style = gaya.bodyLarge); d() } })
+    Column(modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(w.raised).border(1.dp, w.hairline, RoundedCornerShape(24.dp)).padding(6.dp)) {
+        if (files.isNotEmpty()) Row(Modifier.horizontalScroll(rememberScrollState()).padding(start = 8.dp, top = 4.dp), Arrangement.spacedBy(6.dp)) { files.forEach { u -> Row(Modifier.clip(RoundedCornerShape(14.dp)).background(w.tile).padding(start = 12.dp), verticalAlignment = Alignment.CenterVertically) { val name = remember(u) { uploadName(c, u) }; Text(name, Modifier.widthIn(max = 200.dp), style = type.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis); AppIconButton(R.drawable.ic_close, "Lepas $name") { files -= u } } } }
+        BasicTextField(text, { text = it }, Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(horizontal = 12.dp, vertical = 12.dp).testTag("message-input").semantics { contentDescription = hint }, maxLines = 7, textStyle = type.bodyLarge.copy(color = w.ink), cursorBrush = SolidColor(w.accent), keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences), decorationBox = { d -> Box { if (text.isEmpty()) Text(hint, color = w.muted, style = type.bodyLarge); d() } })
         Row(verticalAlignment = Alignment.CenterVertically) {
-            TombolIkon(R.drawable.ic_add, "Lampirkan file") { ambil.launch(arrayOf("*/*")) }
-            daftarProyek?.let { l ->
-                var buka by remember { mutableStateOf(false) }
-                Box(Modifier.weight(1f)) { Row(Modifier.clip(RoundedCornerShape(18.dp)).clickable(role = Role.Button, onClickLabel = "Pilih proyek") { buka = true }.heightIn(min = 48.dp).padding(horizontal = 10.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) { Ikon(R.drawable.ic_project, warna = w.redup, ukuran = 18.dp); Text(proyek?.nama ?: "Tanpa proyek", color = w.redup, style = gaya.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis) }
-                    DropdownMenu(buka, { buka = false }, containerColor = w.angkat) { (listOf<Proyek?>(null) + l).forEach { x -> DropdownMenuItem({ Column { Text(x?.nama ?: "Tanpa proyek", style = gaya.titleSmall); Text(x?.keterangan ?: "Dijawab agent utama", color = w.redup, style = gaya.bodySmall) } }, { buka = false; pilihProyek(x?.id) }) } } }
+            AppIconButton(R.drawable.ic_add, "Lampirkan file") { picker.launch(arrayOf("*/*")) }
+            projectChoices?.let { l ->
+                var expanded by remember { mutableStateOf(false) }
+                Box(Modifier.weight(1f)) { Row(Modifier.clip(RoundedCornerShape(18.dp)).clickable(role = Role.Button, onClickLabel = "Pilih proyek") { expanded = true }.heightIn(min = 48.dp).padding(horizontal = 10.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) { AppIcon(R.drawable.ic_project, color = w.muted, iconSize = 18.dp); Text(project?.name ?: "Tanpa proyek", color = w.muted, style = type.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                    DropdownMenu(expanded, { expanded = false }, containerColor = w.raised) { (listOf<Project?>(null) + l).forEach { x -> DropdownMenuItem({ Column { Text(x?.name ?: "Tanpa proyek", style = type.titleSmall); Text(x?.caption ?: "Dijawab agent utama", color = w.muted, style = type.bodySmall) } }, { expanded = false; onPickProject(x?.id) }) } } }
             }
-            if (daftarProyek == null) Spacer(Modifier.weight(1f))
-            if (jalan) TombolIkon(R.drawable.ic_stop, "Hentikan", klik = henti)
-            IconButton({ lepas() }, Modifier.size(48.dp), siap) { Box(Modifier.size(42.dp).clip(CircleShape).background(if (siap) w.aksen else w.petak), Alignment.Center) { Icon(painterResource(R.drawable.ic_send), "Kirim", Modifier.size(20.dp), if (siap) w.diAksen else w.redup) } }
+            if (projectChoices == null) Spacer(Modifier.weight(1f))
+            if (isRunning) AppIconButton(R.drawable.ic_stop, "Hentikan", onTap = onStop)
+            IconButton({ submitDraft() }, Modifier.size(48.dp), ready) { Box(Modifier.size(42.dp).clip(CircleShape).background(if (ready) w.accent else w.tile), Alignment.Center) { Icon(painterResource(R.drawable.ic_send), "Kirim", Modifier.size(20.dp), if (ready) w.onAccent else w.muted) } }
         }
     }
 }

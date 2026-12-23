@@ -1,28 +1,28 @@
 <!DOCTYPE html>
-<html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Bingkai</title>
+<html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Frame</title>
 <style>html,body{margin:0;height:100%;overflow:hidden;background:transparent}iframe{display:block;border:0;width:100%;height:100%}</style></head><body>
 <script nonce="__NONCE__">
-// Satu-satunya halaman yang bicara dengan app. Iframe baru dipasang SESUDAH app menyerahkan jalurnya, jadi tidak ada
-// halaman lain yang bisa menyerahkan jalur palsu lebih dulu, dan jalur yang datang belakangan tidak dilihat.
-const JENIS = new Set(["shown", "edit", "ask", "ready", "broken", "uji"]);
-let jalur = null, kanal = "", f = null;
+// The only page that talks to the app. The iframe is added AFTER the app hands over its port, so no other page can hand
+// over a fake port first, and a port that arrives later is ignored.
+const KINDS = new Set(["shown", "edit", "ask", "ready", "broken", "probe"]);
+let port = null, channel = "", f = null;
 addEventListener("message", (e) => {
-  if (!jalur) {
+  if (!port) {
     if (!e.ports[0]) return;
     const m = JSON.parse(e.data);
-    jalur = e.ports[0]; kanal = m.kanal;
+    port = e.ports[0]; channel = m.channel;
     f = document.createElement("iframe");
     f.setAttribute("sandbox", "allow-scripts allow-downloads");
-    f.title = m.judul; f.src = m.src;
-    f.onload = () => jalur.postMessage(JSON.stringify({ jenis: "termuat" }));
+    f.title = m.title; f.src = m.src;
+    f.onload = () => port.postMessage(JSON.stringify({ kind: "loaded" }));
     document.body.append(f);
     return;
   }
   if (e.source !== f.contentWindow) return;
   const d = e.data;
   if (!d || typeof d !== "object") return;
-  if (d.kind === "siap") return f.contentWindow.postMessage({ kind: "mulai", kanal }, "*");
-  if (d.nrArtifact !== kanal || !JENIS.has(d.kind)) return;
-  jalur.postMessage(JSON.stringify({ jenis: d.kind, isi: JSON.stringify(d).slice(0, 65536) }));
+  if (d.kind === "ready-to-start") return f.contentWindow.postMessage({ kind: "start", channel }, "*");
+  if (d.nrArtifact !== channel || !KINDS.has(d.kind)) return;
+  port.postMessage(JSON.stringify({ kind: d.kind, payload: JSON.stringify(d).slice(0, 65536) }));
 });
 </script></body></html>

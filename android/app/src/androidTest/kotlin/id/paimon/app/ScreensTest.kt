@@ -25,69 +25,70 @@ import org.junit.Rule
 import org.junit.Test
 import java.io.File
 
-/** App sungguhan di emulator, ke server tiruan di dalamnya. Tangkapan layarnya ikut diunggah. */
+/** The real app on an emulator, talking to the fake server inside it. Its screenshots are uploaded too. */
 @OptIn(ExperimentalTestApi::class)
 class ScreensTest {
     @get:Rule val app = createAndroidComposeRule<MainActivity>()
-    private val alat = InstrumentationRegistry.getInstrumentation()
+    private val instrumentation = InstrumentationRegistry.getInstrumentation()
 
-    /** Yang bisa dinilai mesin dari satu layar: sasaran sentuh, teks yang terpotong tanpa titik-titik, dan isi yang keluar dari sisi layar. */
-    private fun periksa(nama: String) {
-        val rapat = app.density.density; val keluhan = mutableListOf<String>()
-        fun semua(n: SemanticsNode): List<SemanticsNode> = listOf(n) + n.children.flatMap(::semua)
-        app.onAllNodes(isRoot(), useUnmergedTree = true).fetchSemanticsNodes().forEach { akar -> semua(akar).filter { it.layoutInfo.isPlaced }.forEach { n ->
-            val label = semua(n).firstNotNullOfOrNull { x -> x.config.getOrNull(SemanticsProperties.Text)?.joinToString { it.text } ?: x.config.getOrNull(SemanticsProperties.ContentDescription)?.joinToString() }?.take(40)
-            val klik = n.config.getOrNull(SemanticsActions.OnClick) != null; val s = n.touchBoundsInRoot; val terlihat = n.boundsInRoot.height > 0 && n.boundsInRoot.width > 0
-            if (klik && terlihat && s.width < 47.5 * rapat) keluhan += "sempit ${(s.width / rapat).toInt()}dp: $label"
-            // Baris di tepi daftar yang bisa digeser boleh terpotong, jadi tingginya diukur dari ukuran aslinya.
-            if (klik && terlihat && maxOf(s.height, n.size.height.toFloat()) < 47.5 * rapat) keluhan += "pendek ${(s.height / rapat).toInt()}dp: $label"
-            if (klik && terlihat && label == null) keluhan += "tombol tanpa label"
-            val tata = mutableListOf<TextLayoutResult>(); n.config.getOrNull(SemanticsActions.GetTextLayoutResult)?.action?.invoke(tata)
-            tata.firstOrNull()?.let { t -> if (terlihat && terpotong(t) && n.config.getOrNull(SemanticsActions.SetText) == null) keluhan += "terpotong: $label" }
+    /** What a machine can judge from one screen: touch targets, text cut off without an ellipsis, and content that leaves the sides of the screen. */
+    private fun checkLayout(name: String) {
+        val pxPerDp = app.density.density; val issues = mutableListOf<String>()
+        fun descendants(n: SemanticsNode): List<SemanticsNode> = listOf(n) + n.children.flatMap(::descendants)
+        app.onAllNodes(isRoot(), useUnmergedTree = true).fetchSemanticsNodes().forEach { root -> descendants(root).filter { it.layoutInfo.isPlaced }.forEach { n ->
+            val label = descendants(n).firstNotNullOfOrNull { x -> x.config.getOrNull(SemanticsProperties.Text)?.joinToString { it.text } ?: x.config.getOrNull(SemanticsProperties.ContentDescription)?.joinToString() }?.take(40)
+            val onTap = n.config.getOrNull(SemanticsActions.OnClick) != null; val bounds = n.touchBoundsInRoot; val visible = n.boundsInRoot.height > 0 && n.boundsInRoot.width > 0
+            if (onTap && visible && bounds.width < 47.5 * pxPerDp) issues += "narrow ${(bounds.width / pxPerDp).toInt()}dp: $label"
+            // Rows at the edge of a scrolling list may be cut off, so height is measured from their real size.
+            if (onTap && visible && maxOf(bounds.height, n.size.height.toFloat()) < 47.5 * pxPerDp) issues += "short ${(bounds.height / pxPerDp).toInt()}dp: $label"
+            if (onTap && visible && label == null) issues += "button without a label"
+            val layouts = mutableListOf<TextLayoutResult>(); n.config.getOrNull(SemanticsActions.GetTextLayoutResult)?.action?.invoke(layouts)
+            layouts.firstOrNull()?.let { t -> if (visible && isClipped(t) && n.config.getOrNull(SemanticsActions.SetText) == null) issues += "clipped: $label" }
         } }
-        assertTrue("$nama: ${keluhan.distinct().joinToString("; ")}", keluhan.isEmpty())
+        assertTrue("$name: ${issues.distinct().joinToString("; ")}", issues.isEmpty())
     }
-    /** `hasVisualOverflow` ikut menyala karena pembulatan piksel, jadi diukur sendiri: ada huruf yang keluar dari kotaknya, atau baris yang tidak kebagian tempat. */
-    private fun terpotong(t: TextLayoutResult): Boolean {
-        val akhir = t.lineCount - 1; if (akhir < 0 || (0..akhir).any(t::isLineEllipsized)) return false
-        return t.getLineBottom(akhir) > t.size.height + 2 || (0..akhir).any { t.getLineRight(it) > t.size.width + 2 } || t.getLineEnd(akhir) < t.layoutInput.text.length
+    /** `hasVisualOverflow` also fires on pixel rounding, so this measures for itself: letters outside their box, or a line that got no room. */
+    private fun isClipped(t: TextLayoutResult): Boolean {
+        val last = t.lineCount - 1; if (last < 0 || (0..last).any(t::isLineEllipsized)) return false
+        return t.getLineBottom(last) > t.size.height + 2 || (0..last).any { t.getLineRight(it) > t.size.width + 2 } || t.getLineEnd(last) < t.layoutInput.text.length
     }
-    private fun perintah(p: String) = alat.uiAutomation.executeShellCommand(p).use { java.io.FileInputStream(it.fileDescriptor).readBytes() }
-    @After fun pulihkan() { perintah("settings put system font_scale 1.0"); perintah("cmd uimode night no") }
+    private fun shellCommand(p: String) = instrumentation.uiAutomation.executeShellCommand(p).use { java.io.FileInputStream(it.fileDescriptor).readBytes() }
+    @After fun restoreDevice() { shellCommand("settings put system font_scale 1.0"); shellCommand("cmd uimode night no") }
 
-    private fun potret(nama: String) {
-        app.waitForIdle(); Thread.sleep(700); periksa(nama)
+    private fun capture(name: String) {
+        app.waitForIdle(); Thread.sleep(700); checkLayout(name)
         val folder = InstrumentationRegistry.getArguments().getString("additionalTestOutputDir") ?: return
-        File(folder, "$nama.png").apply { parentFile?.mkdirs() }.outputStream().use { alat.uiAutomation.takeScreenshot().compress(Bitmap.CompressFormat.PNG, 100, it) }
+        File(folder, "$name.png").apply { parentFile?.mkdirs() }.outputStream().use { instrumentation.uiAutomation.takeScreenshot().compress(Bitmap.CompressFormat.PNG, 100, it) }
     }
-    private fun ada(teks: String, ms: Long = 20_000) = app.waitUntilAtLeastOneExists(hasText(teks, substring = true), ms)
-    private fun ketuk(teks: String) { app.waitUntilAtLeastOneExists(hasText(teks, substring = true) and hasClickAction(), 15_000); app.onAllNodes(hasText(teks, substring = true) and hasClickAction()).onFirst().performClick() }
-    private fun ikon(nama: String) { app.waitUntilAtLeastOneExists(hasContentDescription(nama), 10_000); app.onAllNodes(hasContentDescription(nama)).onFirst().performClick() }
-    private fun tulis(teks: String) { app.onNodeWithTag("kotak-pesan").performTextInput(teks); ikon("Kirim") }
-    private fun tab(nama: String) { app.waitUntilAtLeastOneExists(hasText(nama) and isSelectable(), 10_000); app.onNode(hasText(nama) and isSelectable()).performClick() }
+    private fun onScreen() = app.onAllNodes(isRoot(), useUnmergedTree = true).fetchSemanticsNodes().flatMap { root -> fun texts(n: SemanticsNode): List<String> = n.config.getOrNull(SemanticsProperties.Text).orEmpty().map { it.text } + n.children.flatMap(::texts); texts(root) }
+    private fun waitForText(text: String, ms: Long = 20_000) = try { app.waitUntilAtLeastOneExists(hasText(text, substring = true), ms) } catch (e: androidx.compose.ui.test.ComposeTimeoutException) { throw AssertionError("no \"$text\" on screen: ${onScreen()}", e) }
+    private fun tapText(text: String) { app.waitUntilAtLeastOneExists(hasText(text, substring = true) and hasClickAction(), 15_000); app.onAllNodes(hasText(text, substring = true) and hasClickAction()).onFirst().performClick() }
+    private fun tapIcon(name: String) { app.waitUntilAtLeastOneExists(hasContentDescription(name), 10_000); app.onAllNodes(hasContentDescription(name)).onFirst().performClick() }
+    private fun sendMessage(text: String) { app.onNodeWithTag("message-input").performTextInput(text); tapIcon("Kirim") }
+    private fun tab(name: String) { app.waitUntilAtLeastOneExists(hasText(name) and isSelectable(), 10_000); app.onNode(hasText(name) and isSelectable()).performClick() }
 
-    @Test fun obrolanArtifactDanIzin() {
-        ada("Beda RAM dan swap"); potret("01-obrolan-semua"); ketuk("Obrolan baru"); ada("Bismillah"); potret("02-obrolan-baru")
-        tulis("tolong bikin kalkulator"); ada("Kalkulator patungannya jadi"); potret("03-obrolan")
-        ketuk("Patungan"); Thread.sleep(3000); potret("04-artifact"); ikon("Kembali"); ada("Kalkulator patungannya jadi")
-        tulis("hapus log lama"); ada("rm -r logs/2026-11"); potret("05-izin"); ketuk("Sekali ini"); ada("sudah dihapus"); potret("06-izin-dijawab")
-        ikon("Kembali"); ada("Beda RAM dan swap"); app.onNodeWithTag("cari").performTextInput("swap"); app.waitUntilDoesNotExist(hasText("Kosakata minggu pertama"), 10_000); potret("07-cari")
+    @Test fun chatArtifactAndApproval() {
+        waitForText("Beda RAM dan swap"); capture("01-chats"); tapText("Obrolan baru"); waitForText("Bismillah"); capture("02-new-chat")
+        sendMessage("tolong bikin kalkulator"); waitForText("Kalkulator patungannya jadi"); capture("03-chat")
+        tapText("Patungan"); Thread.sleep(3000); capture("04-artifact"); tapIcon("Kembali"); waitForText("Kalkulator patungannya jadi")
+        sendMessage("hapus log lama"); waitForText("rm -r logs/2026-11"); capture("05-approval"); tapText("Sekali ini"); waitForText("sudah dihapus"); capture("06-approval-answered")
+        tapIcon("Kembali"); waitForText("Beda RAM dan swap"); app.onNodeWithTag("search").performTextInput("swap"); app.waitUntilDoesNotExist(hasText("Kosakata minggu pertama"), 10_000); capture("07-search")
     }
-    @Test fun proyekDanGaleri() {
-        tab("Proyek"); ada("Warung Mbok Sri"); potret("10-proyek"); ketuk("Warung Mbok Sri"); ada("Obrolan baru di proyek ini"); ada("Menu warung"); potret("11-isi-proyek")
-        ikon("Kembali"); ikon("Bikin proyek"); app.onNodeWithTag("nama-proyek").performTextInput("Skripsi"); app.onNodeWithTag("instruksi-proyek").performTextInput("Jawab ringkas.")
-        app.onAllNodes(hasText("Bikin proyek") and hasClickAction()).onFirst().performScrollTo().performClick(); ada("Belum ada obrolan di sini"); potret("12-proyek-baru")
-        ikon("Kembali"); tab("Artifacts"); ada("Kosakata minggu 1"); potret("13-galeri"); ketuk("Harga"); ada("Nasi rames, komplit"); potret("14-tabel")
-        ikon("Kembali"); ketuk("Kosakata"); ada("terima kasih"); potret("15-tulisan")
+    @Test fun projectsAndGallery() {
+        tab("Proyek"); waitForText("Warung Mbok Sri"); capture("10-projects"); tapText("Warung Mbok Sri"); waitForText("Obrolan baru di proyek ini"); waitForText("Menu warung"); capture("11-project")
+        tapIcon("Kembali"); tapIcon("Bikin proyek"); app.onNodeWithTag("project-name").performTextInput("Skripsi"); app.onNodeWithTag("project-instructions").performTextInput("Jawab ringkas.")
+        app.onAllNodes(hasText("Bikin proyek") and hasClickAction()).onFirst().performScrollTo().performClick(); waitForText("Belum ada obrolan di sini"); capture("12-new-project")
+        tapIcon("Kembali"); tab("Artifacts"); waitForText("Kosakata minggu 1"); capture("13-gallery"); tapText("Harga"); waitForText("Nasi rames, komplit"); capture("14-table")
+        tapIcon("Kembali"); tapText("Kosakata"); waitForText("terima kasih"); capture("15-document")
     }
-    @Test fun kurunganArtifact() { ikon("Sambungan"); ada("Server tiruan di HP ini"); potret("20-sambungan"); ketuk("Tes kurungan artifact"); app.waitUntilAtLeastOneExists(hasText("Semua 13 tes lulus", substring = true) or hasText("tes gagal", substring = true), 90_000)
-        val gagal = app.onAllNodes(hasText("Gagal: ", substring = true)).fetchSemanticsNodes().map { it.config.getOrNull(SemanticsProperties.Text)?.joinToString { t -> t.text } }
-        assertTrue("kurungan: $gagal", gagal.isEmpty()); potret("21-kurungan") }
-    /** Layar gelap dengan huruf sistem 1,6 kali, setelan yang paling gampang bikin tombol terdorong keluar. */
-    @Test fun gelapDanHurufBesar() {
-        perintah("settings put system font_scale 1.6"); perintah("cmd uimode night yes"); Thread.sleep(2500)
-        ada("Beda RAM dan swap"); potret("30-besar-obrolan-semua"); ketuk("Obrolan baru"); ada("Bismillah"); potret("31-besar-obrolan-baru")
-        tulis("hapus log lama"); ada("rm -r logs/2026-11"); potret("32-besar-izin"); ikon("Kembali"); tab("Proyek"); ketuk("Warung Mbok Sri"); ada("Menu warung"); potret("33-besar-proyek")
-        ikon("Kembali"); tab("Artifacts"); ada("Kosakata minggu 1"); potret("34-besar-galeri")
+    @Test fun artifactSandbox() { tapIcon("Sambungan"); waitForText("Server tiruan di HP ini"); capture("20-connection"); tapText("Tes kurungan artifact"); app.waitUntilAtLeastOneExists(hasText("Semua 13 tes lulus", substring = true) or hasText("tes gagal", substring = true), 90_000)
+        val failures = app.onAllNodes(hasText("Gagal: ", substring = true)).fetchSemanticsNodes().map { it.config.getOrNull(SemanticsProperties.Text)?.joinToString { t -> t.text } }
+        assertTrue("sandbox: $failures", failures.isEmpty()); capture("21-sandbox") }
+    /** Dark theme with 1.6x system text, the setting most likely to push a button off screen. */
+    @Test fun darkThemeAndLargeText() {
+        shellCommand("settings put system font_scale 1.6"); shellCommand("cmd uimode night yes"); Thread.sleep(2500)
+        waitForText("Beda RAM dan swap"); capture("30-large-chats"); tapText("Obrolan baru"); waitForText("Bismillah"); capture("31-large-new-chat")
+        sendMessage("hapus log lama"); waitForText("rm -r logs/2026-11"); capture("32-large-approval"); tapIcon("Kembali"); tab("Proyek"); tapText("Warung Mbok Sri"); waitForText("Menu warung"); capture("33-large-project")
+        tapIcon("Kembali"); tab("Artifacts"); waitForText("Kosakata minggu 1"); capture("34-large-gallery")
     }
 }

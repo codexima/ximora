@@ -35,59 +35,59 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import id.paimon.app.ArtifactFrame
 import id.paimon.app.R
-import id.paimon.app.Tempat
-import id.paimon.app.ui.Kepala
+import id.paimon.app.ChatPlace
+import id.paimon.app.ui.TopBar
 import id.paimon.app.ui.LocalPaimonColors
-import id.paimon.app.ui.Tabel
-import id.paimon.app.ui.Tombol
-import id.paimon.app.ui.TombolIkon
+import id.paimon.app.ui.Table
+import id.paimon.app.ui.AppButton
+import id.paimon.app.ui.AppIconButton
 import id.paimon.app.ui.RichText
-import id.paimon.core.HalamanArtifact
-import id.paimon.core.Keadaan
-import id.paimon.core.bacaCsv
+import id.paimon.core.ArtifactPage
+import id.paimon.core.TurnState
+import id.paimon.core.parseCsv
 import kotlinx.coroutines.CancellationException
 
-/** Artifact layar penuh. Pesan yang dikirim dari sini masuk ke obrolan asalnya, dan hasil barunya langsung tampil di sini. */
+/** A full-screen artifact. Messages sent from here go to the chat it came from, and the new result shows up right here. */
 @Composable
-fun ArtifactScreen(p: Pemandu, h: HalamanArtifact, judul: String, dari: Tempat?) {
-    val w = LocalPaimonColors.current; val c = LocalContext.current; val nouride = p.pusat.nouride
-    var ulang by remember { mutableIntStateOf(0) }; var kabar by remember { mutableStateOf<String?>("Sebentar, halamannya dibuka.") }; var tautan by remember { mutableStateOf<String?>(null) }
-    var web by remember { mutableStateOf<ArtifactFrame?>(null) }; var teks by remember { mutableStateOf<String?>(null) }; val tulisan = h.path.substringAfterLast('.').lowercase() in setOf("md", "csv")
+fun ArtifactScreen(p: Navigator, h: ArtifactPage, title: String, from: ChatPlace?) {
+    val w = LocalPaimonColors.current; val c = LocalContext.current; val nouride = p.app.nouride
+    var reloadCount by remember { mutableIntStateOf(0) }; var notice by remember { mutableStateOf<String?>("Sebentar, halamannya dibuka.") }; var link by remember { mutableStateOf<String?>(null) }
+    var web by remember { mutableStateOf<ArtifactFrame?>(null) }; var text by remember { mutableStateOf<String?>(null) }; val typeScale = h.path.substringAfterLast('.').lowercase() in setOf("md", "csv")
 
-    LaunchedEffect(h, ulang) {
-        kabar = "Sebentar, halamannya dibuka."; web = null; teks = null
+    LaunchedEffect(h, reloadCount) {
+        notice = "Sebentar, halamannya dibuka."; web = null; text = null
         try {
-            if (tulisan) { teks = nouride.teks(h).text; kabar = null } else {
-                val kanal = ArtifactFrame.kanalBaru(); val src = nouride.bukaArtifact(h, kanal)
-                web = ArtifactFrame(c, nouride.alamat) { jenis, isi -> android.os.Handler(android.os.Looper.getMainLooper()).post { when (jenis) {
-                    "termuat" -> kabar = null
-                    "gagal" -> { web = null; kabar = "Halamannya nggak terbuka ($isi). Coba muat ulang." }
-                    "mati" -> { web = null; kabar = "Halamannya berhenti sendiri. Coba muat ulang." }
-                    "tautan" -> tautan = isi
-                } } }.also { it.buka(src, kanal, judul) }
+            if (typeScale) { text = nouride.text(h).text; notice = null } else {
+                val channel = ArtifactFrame.newChannel(); val src = nouride.openArtifact(h, channel)
+                web = ArtifactFrame(c, nouride.baseUrl) { kind, contents -> android.os.Handler(android.os.Looper.getMainLooper()).post { when (kind) {
+                    "loaded" -> notice = null
+                    "failed" -> { web = null; notice = "Halamannya nggak terbuka ($contents). Coba muat ulang." }
+                    "crashed" -> { web = null; notice = "Halamannya berhenti sendiri. Coba muat ulang." }
+                    "link" -> link = contents
+                } } }.also { it.expanded(src, channel, title) }
             }
-        } catch (e: CancellationException) { throw e } catch (e: Exception) { kabar = "Halamannya gagal dibuka. ${e.message.orEmpty()}" }
+        } catch (e: CancellationException) { throw e } catch (e: Exception) { notice = "Halamannya gagal dibuka. ${e.message.orEmpty()}" }
     }
     Column(Modifier.fillMaxSize()) {
-        Kepala(judul, { TombolIkon(R.drawable.ic_back, "Kembali") { p.kembali() } }) { TombolIkon(R.drawable.ic_reload, "Muat ulang") { ulang++ } }
+        TopBar(title, { AppIconButton(R.drawable.ic_back, "Kembali") { p.goBack() } }) { AppIconButton(R.drawable.ic_reload, "Muat ulang") { reloadCount++ } }
         Box(Modifier.weight(1f).fillMaxWidth().testTag("artifact")) {
             web?.let { v -> androidx.compose.runtime.key(v) { AndroidView({ v }, Modifier.fillMaxSize()); DisposableEffect(v) { onDispose { v.destroy() } } } }
-            teks?.let { Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp)) { if (h.path.endsWith(".csv", true)) Tabel(remember(it) { bacaCsv(it) }) else RichText(it) } }
-            kabar?.let { Box(Modifier.fillMaxSize().background(w.latar).padding(32.dp), Alignment.Center) { Text(it, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, color = w.redup, textAlign = TextAlign.Center) } }
+            text?.let { Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp)) { if (h.path.endsWith(".csv", true)) Table(remember(it) { parseCsv(it) }) else RichText(it) } }
+            notice?.let { Box(Modifier.fillMaxSize().background(w.backdrop).padding(32.dp), Alignment.Center) { Text(it, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, color = w.muted, textAlign = TextAlign.Center) } }
         }
-        if (dari != null) MintaUbah(p, dari, h) { ulang++ }
+        if (from != null) AskForChange(p, from, h) { reloadCount++ }
     }
-    tautan?.let { t -> AlertDialog({ tautan = null }, { Tombol("Buka", utama = true) { tautan = null; Uri.parse(t).takeIf { it.scheme == "https" || it.scheme == "http" }?.let { runCatching { c.startActivity(Intent(Intent.ACTION_VIEW, it)) } } } }, dismissButton = { Tombol("Batal") { tautan = null } }, title = { Text("Buka di browser?") }, text = { Text(t) }) }
+    link?.let { t -> AlertDialog({ link = null }, { AppButton("Buka", main = true) { link = null; Uri.parse(t).takeIf { it.scheme == "https" || it.scheme == "http" }?.let { runCatching { c.startActivity(Intent(Intent.ACTION_VIEW, it)) } } } }, dismissButton = { AppButton("Batal") { link = null } }, title = { Text("Buka di browser?") }, text = { Text(t) }) }
 }
 
 @Composable
-private fun MintaUbah(p: Pemandu, dari: Tempat, h: HalamanArtifact, berubah: () -> Unit) {
-    val o = remember(dari) { p.pusat.obrolan(dari) }; val layar by o.layar.collectAsStateWithLifecycle(); IkutiSelamaTerlihat(o, dari, p)
-    val akhir = layar.giliran.lastOrNull(); val jalan = akhir?.keadaan == Keadaan.Jalan; var ditunggu by remember { mutableStateOf(false) }
-    LaunchedEffect(jalan) { if (jalan) ditunggu = true else if (ditunggu) { ditunggu = false; if (akhir?.artifact?.any { it.id == h.id } == true) berubah() } }
+private fun AskForChange(p: Navigator, from: ChatPlace, h: ArtifactPage, onChanged: () -> Unit) {
+    val o = remember(from) { p.app.chatFor(from) }; val state by o.state.collectAsStateWithLifecycle(); FollowWhileVisible(o, from, p)
+    val last = state.exchanges.lastOrNull(); val isRunning = last?.state == TurnState.Running; var awaiting by remember { mutableStateOf(false) }
+    LaunchedEffect(isRunning) { if (isRunning) awaiting = true else if (awaiting) { awaiting = false; if (last?.artifact?.any { it.id == h.id } == true) onChanged() } }
     Column(Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
-        val baris = when { akhir?.izin != null && akhir.izin?.putusan == null && jalan -> "Nunggu izinmu di obrolan"; jalan -> akhir?.langkah?.lastOrNull()?.teks ?: "Lagi mikir…"; else -> null }
-        baris?.let { Text(it, Modifier.padding(horizontal = 12.dp, vertical = 6.dp).semantics { liveRegion = LiveRegionMode.Polite }, color = LocalPaimonColors.current.redup, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis) }
-        MessageInput(p, "Minta ubah halaman ini", jalan = jalan, henti = { p.coba { o.hentikan() } }) { teks, berkas -> o.kirim("$teks\n\n(${h.path})", berkas) }
+        val rows = when { last?.approvals != null && last.approvals?.decision == null && isRunning -> "Nunggu izinmu di obrolan"; isRunning -> last?.steps?.lastOrNull()?.text ?: "Lagi mikir…"; else -> null }
+        rows?.let { Text(it, Modifier.padding(horizontal = 12.dp, vertical = 6.dp).semantics { liveRegion = LiveRegionMode.Polite }, color = LocalPaimonColors.current.muted, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+        MessageInput(p, "Minta ubah halaman ini", isRunning = isRunning, onStop = { p.attempt { o.stopTurn() } }) { text, files -> o.send("$text\n\n(${h.path})", files) }
     }
 }

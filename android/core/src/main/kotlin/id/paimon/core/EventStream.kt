@@ -19,96 +19,96 @@ import java.io.IOException
 import java.util.concurrent.TimeUnit
 import kotlin.random.Random
 
-sealed interface Kabar {
-    data object Nyambung : Kabar
-    data class Datang(val baris: Baris) : Kabar
-    /** Dari `thinking`: apa yang sedang dikerjakan, misalnya ukuran halaman yang ditulis. */
-    data class Sibuk(val turnId: String, val teks: String) : Kabar
-    /** Nouride kembali ke keadaan lama: buang yang lokal, muat ulang riwayat. */
-    data object MuatUlang : Kabar
-    data class Putus(val sebab: String) : Kabar
+sealed interface StreamEvent {
+    data object Connected : StreamEvent
+    data class Arrived(val rows: EventRow) : StreamEvent
+    /** From `thinking`: what is being worked on, such as the size of the page being written. */
+    data class Busy(val turnId: String, val text: String) : StreamEvent
+    /** Nouride went back to an older state: drop the local copy and reload history. */
+    data object Reload : StreamEvent
+    data class Disconnected(val cause: String) : StreamEvent
 }
 
-/** Satu kejadian SSE. `data` null berarti cuma `id:`, yang tetap memajukan kursor. */
-data class Potongan(val id: String?, val nama: String?, val data: String?)
+/** One SSE event. A null `data` means only an `id:`, which still advances the cursor. */
+data class SseChunk(val id: String?, val name: String?, val data: String?)
 
 /**
- * Pembaca SSE sendiri, bukan okhttp-sse: Nouride mengirim blok yang isinya cuma `id:` untuk memajukan kursor, dan
- * pustaka itu tidak memberi tahu blok tanpa data.
+ * Its own SSE reader rather than okhttp-sse: Nouride sends blocks holding only an `id:` to advance the cursor, and that
+ * library doesn't report blocks without data.
  */
-fun bacaSse(s: BufferedSource, terima: (Potongan) -> Unit) {
-    var id: String? = null; var nama: String? = null; var data: StringBuilder? = null
+fun readSse(s: BufferedSource, onChunk: (SseChunk) -> Unit) {
+    var id: String? = null; var name: String? = null; var data: StringBuilder? = null
     while (true) {
         val b = s.readUtf8Line() ?: return
-        if (b.isEmpty()) { if (id != null || data != null) terima(Potongan(id, nama, data?.toString())); id = null; nama = null; data = null; continue }
+        if (b.isEmpty()) { if (id != null || data != null) onChunk(SseChunk(id, name, data?.toString())); id = null; name = null; data = null; continue }
         if (b.startsWith(":")) continue
         val k = b.substringBefore(":"); val v = b.substringAfter(":", "").removePrefix(" ")
-        when (k) { "id" -> id = v; "event" -> nama = v; "data" -> data = (data?.append('\n') ?: StringBuilder()).append(v) }
+        when (k) { "id" -> id = v; "event" -> name = v; "data" -> data = (data?.append('\n') ?: StringBuilder()).append(v) }
     }
 }
 
-/** Diam lebih lama dari ini berarti sambungannya mati: Nouride memberi tanda hidup tiap 15 detik. */
-const val BATAS_DIAM_DETIK = 45L
+/** Silence longer than this means the connection is dead: Nouride sends a keep-alive every 15 seconds. */
+const val SILENCE_LIMIT_SECONDS = 45L
 
-class EventStream(private val nouride: Nouride, private val jeda: suspend (percobaan: Int) -> Unit = { n -> delay(Random.nextLong(500, minOf(30_000L, 1_000L shl minOf(n, 5)) + 500)) }, batasDiamDetik: Long = BATAS_DIAM_DETIK) {
-    private val client = nouride.http.newBuilder().callTimeout(0, TimeUnit.SECONDS).readTimeout(batasDiamDetik, TimeUnit.SECONDS).build()
+class EventStream(private val nouride: Nouride, private val pause: suspend (attemptNumber: Int) -> Unit = { n -> delay(Random.nextLong(500, minOf(30_000L, 1_000L shl minOf(n, 5)) + 500)) }, silenceLimitSeconds: Long = SILENCE_LIMIT_SECONDS) {
+    private val client = nouride.http.newBuilder().callTimeout(0, TimeUnit.SECONDS).readTimeout(silenceLimitSeconds, TimeUnit.SECONDS).build()
 
-    suspend fun tunggu(percobaan: Int) = jeda(percobaan)
+    suspend fun waitBeforeRetry(attemptNumber: Int) = pause(attemptNumber)
 
-    /** Tidak pernah selesai sendiri: putus berarti sambung lagi dari kursor terakhir. Berhenti waktu pengumpulnya berhenti. */
-    fun ikuti(chatId: String, gateway: String, mulai: Long? = null): Flow<Kabar> = channelFlow {
-        var kursor = mulai
-        var zaman: String? = null
-        var percobaan = 0
+    /** Never ends by itself: a drop means reconnecting from the last cursor. Stops when its collector stops. */
+    fun follow(chatId: String, gateway: String, begin: Long? = null): Flow<StreamEvent> = channelFlow {
+        var cursor = begin
+        var epoch: String? = null
+        var attemptNumber = 0
         while (true) {
-            val sebab = try {
-                satuKali(chatId, gateway, kursor) { p ->
+            val cause = try {
+                connectOnce(chatId, gateway, cursor) { p ->
                     val d = p.data
                     when {
-                        d == null -> p.id?.toLongOrNull()?.let { kursor = it }
-                        p.nama == null -> { val b = json.decodeFromString(Baris.serializer(), d); trySendBlocking(Kabar.Datang(b)); kursor = b.seq; percobaan = 0 }
-                        p.nama == "hello" -> {
-                            val baru = isi(d).kata("epoch")
-                            if (zaman != null && baru != zaman) trySendBlocking(Kabar.MuatUlang)
-                            zaman = baru; trySendBlocking(Kabar.Nyambung)
+                        d == null -> p.id?.toLongOrNull()?.let { cursor = it }
+                        p.name == null -> { val b = json.decodeFromString(EventRow.serializer(), d); trySendBlocking(StreamEvent.Arrived(b)); cursor = b.seq; attemptNumber = 0 }
+                        p.name == "hello" -> {
+                            val fresh = contents(d).str("epoch")
+                            if (epoch != null && fresh != epoch) trySendBlocking(StreamEvent.Reload)
+                            epoch = fresh; trySendBlocking(StreamEvent.Connected)
                         }
-                        p.nama == "reset" -> trySendBlocking(Kabar.MuatUlang)
-                        p.nama == "gap" -> tambal(isi(d), chatId, gateway) { trySendBlocking(it) }
-                        p.nama == "thinking" -> isi(d).let { trySendBlocking(Kabar.Sibuk(it.kata("turnId").orEmpty(), it.kata("text").orEmpty())) }
+                        p.name == "reset" -> trySendBlocking(StreamEvent.Reload)
+                        p.name == "gap" -> fillGap(contents(d), chatId, gateway) { trySendBlocking(it) }
+                        p.name == "thinking" -> contents(d).let { trySendBlocking(StreamEvent.Busy(it.str("turnId").orEmpty(), it.str("text").orEmpty())) }
                     }
                 }
                 "selesai"
-            } catch (e: CancellationException) { throw e } catch (e: TokenDitolak) { throw e } catch (e: IOException) { e.message ?: e.javaClass.simpleName } catch (e: IllegalArgumentException) { "Jawaban Nouride tidak terbaca." }
-            send(Kabar.Putus(sebab))
-            jeda(percobaan++)
+            } catch (e: CancellationException) { throw e } catch (e: TokenRejected) { throw e } catch (e: IOException) { e.message ?: e.javaClass.simpleName } catch (e: IllegalArgumentException) { "Jawaban Nouride tidak terbaca." }
+            send(StreamEvent.Disconnected(cause))
+            pause(attemptNumber++)
         }
     }.flowOn(Dispatchers.IO)
 
-    private fun kotlinx.coroutines.channels.SendChannel<Kabar>.trySendBlocking(k: Kabar) { kotlinx.coroutines.runBlocking { send(k) } }
-    private fun isi(d: String) = json.decodeFromString(JsonObject.serializer(), d)
+    private fun kotlinx.coroutines.channels.SendChannel<StreamEvent>.trySendBlocking(k: StreamEvent) { kotlinx.coroutines.runBlocking { send(k) } }
+    private fun contents(d: String) = json.decodeFromString(JsonObject.serializer(), d)
 
-    /** Baris yang terlewat diambil halaman demi halaman. Yang sudah disapu Nouride tidak ada di mana pun: muat ulang. */
-    private fun tambal(g: JsonObject, chatId: String, gateway: String, kirim: (Kabar) -> Unit) {
-        if (g.kata("reason") == "swept") return kirim(Kabar.MuatUlang)
-        var sejak = g.angka("since") ?: return; val sampai = g.angka("until") ?: return
-        while (sejak < sampai) {
-            val h = kotlinx.coroutines.runBlocking { nouride.baris("since" to "$sejak", "limit" to "1000", "chat" to chatId, "gateway" to gateway) }
-            h.events.filter { it.seq <= sampai }.forEach { kirim(Kabar.Datang(it)) }
-            if (h.events.isEmpty() || h.next <= sejak) return
-            sejak = h.next
+    /** Missed rows are fetched page by page. What Nouride has already swept is nowhere to be found: reload. */
+    private fun fillGap(g: JsonObject, chatId: String, gateway: String, send: (StreamEvent) -> Unit) {
+        if (g.str("reason") == "swept") return send(StreamEvent.Reload)
+        var since = g.num("since") ?: return; val upTo = g.num("until") ?: return
+        while (since < upTo) {
+            val h = kotlinx.coroutines.runBlocking { nouride.rows("since" to "$since", "limit" to "1000", "chat" to chatId, "gateway" to gateway) }
+            h.events.filter { it.seq <= upTo }.forEach { send(StreamEvent.Arrived(it)) }
+            if (h.events.isEmpty() || h.next <= since) return
+            since = h.next
         }
     }
 
-    private suspend fun satuKali(chatId: String, gateway: String, kursor: Long?, terima: (Potongan) -> Unit) = coroutineScope {
-        val r = nouride.panggil(client) {
-            Request.Builder().url(nouride.rute("events/stream", "frames" to "1", "tail" to "1", "chat" to chatId, "gateway" to gateway))
-                .header("Accept", "text/event-stream").apply { kursor?.let { header("Last-Event-ID", "$it") } }.build()
+    private suspend fun connectOnce(chatId: String, gateway: String, cursor: Long?, onChunk: (SseChunk) -> Unit) = coroutineScope {
+        val r = nouride.callApi(client) {
+            Request.Builder().url(nouride.endpoint("events/stream", "frames" to "1", "tail" to "1", "chat" to chatId, "gateway" to gateway))
+                .header("Accept", "text/event-stream").apply { cursor?.let { header("Last-Event-ID", "$it") } }.build()
         }
-        // Bacaannya menunggu di soket: waktu pengumpulnya berhenti, soketnya ditutup dari sini.
-        val penjaga = launch(start = CoroutineStart.UNDISPATCHED) { try { awaitCancellation() } finally { r.close() } }
-        try { if (!r.isSuccessful) throw DitolakNouride(r.code, "Nouride menjawab ${r.code}."); runInterruptible { bacaSse(r.body!!.source(), terima) } }
-        // Okio bilang begini waktu soketnya ditutup `penjaga` di sela dua bacaan.
+        // The read waits on the socket: when the collector stops, the socket is closed from here.
+        val watchdog = launch(start = CoroutineStart.UNDISPATCHED) { try { awaitCancellation() } finally { r.close() } }
+        try { if (!r.isSuccessful) throw NourideRejected(r.code, "Nouride menjawab ${r.code}."); runInterruptible { readSse(r.body!!.source(), onChunk) } }
+        // Okio says this when `watchdog` closes the socket between two reads.
         catch (e: IllegalStateException) { ensureActive(); throw IOException("Alirannya tertutup.", e) }
-        finally { penjaga.cancel() }
+        finally { watchdog.cancel() }
     }
 }

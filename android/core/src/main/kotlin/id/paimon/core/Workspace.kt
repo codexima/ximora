@@ -8,93 +8,93 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
 import java.text.Normalizer
 
-/** Satu proyek itu satu agent, ditambah satu koleksi file yang cuma dibaca agent itu. */
-data class Proyek(val id: String, val nama: String, val keterangan: String, val model: String)
-data class IsiProyek(val instruksi: String, val catatan: String, val berkas: List<DokumenKawat>)
-data class KartuArtifact(val halaman: HalamanArtifact, val judul: String, val jenis: String)
-data class WorkspaceState(val siap: Boolean = false, val utama: String = "", val proyek: List<Proyek> = emptyList(), val obrolan: List<SesiKawat> = emptyList(), val artifact: List<KartuArtifact> = emptyList()) {
-    fun obrolanDi(proyek: String?) = obrolan.filter { it.agentId == (proyek ?: utama) }
-    fun namaProyek(agent: String) = proyek.find { it.id == agent }?.nama
+/** One project is one agent, plus one file collection that only that agent reads. */
+data class Project(val id: String, val name: String, val caption: String, val model: String)
+data class ProjectContents(val instructions: String, val notes: String, val files: List<WireDocument>)
+data class ArtifactCard(val page: ArtifactPage, val title: String, val kind: String)
+data class WorkspaceState(val ready: Boolean = false, val main: String = "", val projects: List<Project> = emptyList(), val chats: List<WireSession> = emptyList(), val artifact: List<ArtifactCard> = emptyList()) {
+    fun chatsIn(project: String?) = chats.filter { it.agentId == (project ?: main) }
+    fun projectName(agent: String) = projects.find { it.id == agent }?.name
 }
 
-/** Daftar-daftar di luar obrolan: obrolan lama, proyek, dan artifact. */
+/** The lists outside a chat: past chats, projects and artifacts. */
 class Workspace(private val nouride: Nouride) {
-    private val _isi = MutableStateFlow(WorkspaceState())
-    val isi: StateFlow<WorkspaceState> = _isi
-    @Volatile private var agents = emptyList<AgentKawat>()
+    private val _contents = MutableStateFlow(WorkspaceState())
+    val contents: StateFlow<WorkspaceState> = _contents
+    @Volatile private var agents = emptyList<WireAgent>()
 
-    suspend fun segarkan() {
+    suspend fun refresh() {
         val s = nouride.status(); agents = s.agents
-        val utama = (agents.find { it.id == s.orchestrator } ?: agents.firstOrNull())?.id.orEmpty()
-        val sesi = nouride.daftarSesi().filter { it.kind == null || it.kind == "private" }
-        _isi.update { it.copy(siap = true, utama = utama, proyek = agents.filter { a -> a.enabled && a.id != utama }.map { a -> Proyek(a.id, a.displayName.ifEmpty { a.id }, a.headline.orEmpty(), a.model) }, obrolan = sesi.sortedByDescending { x -> x.updatedAt }) }
+        val main = (agents.find { it.id == s.orchestrator } ?: agents.firstOrNull())?.id.orEmpty()
+        val session = nouride.listSessions().filter { it.kind == null || it.kind == "private" }
+        _contents.update { it.copy(ready = true, main = main, projects = agents.filter { a -> a.enabled && a.id != main }.map { a -> Project(a.id, a.displayName.ifEmpty { a.id }, a.headline.orEmpty(), a.model) }, chats = session.sortedByDescending { x -> x.updatedAt }) }
     }
-    /** Nouride mencari di judul dan pertanyaan pertama. */
-    suspend fun cari(teks: String) = nouride.daftarSesi(teks.trim()).filter { it.kind == null || it.kind == "private" }
-    suspend fun hapus(sesi: String) { nouride.hapusSesi(sesi); _isi.update { it.copy(obrolan = it.obrolan.filter { x -> x.id != sesi }) } }
+    /** Nouride searches titles and first questions. */
+    suspend fun search(text: String) = nouride.listSessions(text.trim()).filter { it.kind == null || it.kind == "private" }
+    suspend fun discard(session: String) { nouride.deleteSession(session); _contents.update { it.copy(chats = it.chats.filter { x -> x.id != session }) } }
 
-    /** Daftarnya diberikan lewat obrolan, jadi satu obrolan milik tiap agent cukup. */
-    suspend fun muatArtifact(proyek: String? = null) = coroutineScope {
-        val rumah = _isi.value
-        val hasil = (if (proyek != null) listOf(proyek) else agents.filter { it.enabled }.map { it.id }).map { agent ->
-            async { rumah.obrolan.find { it.agentId == agent }?.let { s -> agent to nouride.artifactSesi(s.id).map { HalamanArtifact(agent, it.path) }.distinctBy { it.id }.map { h -> async { kartu(h) } }.awaitAll() } }
+    /** Its list is served through a chat, so one chat per agent is enough. */
+    suspend fun loadArtifacts(project: String? = null) = coroutineScope {
+        val workspace = _contents.value
+        val results = (if (project != null) listOf(project) else agents.filter { it.enabled }.map { it.id }).map { agent ->
+            async { workspace.chats.find { it.agentId == agent }?.let { s -> agent to nouride.sessionArtifacts(s.id).map { ArtifactPage(agent, it.path) }.distinctBy { it.id }.map { h -> async { artifactCard(h) } }.awaitAll() } }
         }.awaitAll().filterNotNull()
-        _isi.update { it.copy(artifact = it.artifact.filter { a -> hasil.none { h -> h.first == a.halaman.agent } } + hasil.flatMap { h -> h.second }) }
+        _contents.update { it.copy(artifact = it.artifact.filter { a -> results.none { h -> h.first == a.page.agent } } + results.flatMap { h -> h.second }) }
     }
-    private suspend fun kartu(h: HalamanArtifact): KartuArtifact {
-        val t = try { nouride.tentang(h) } catch (_: DitolakNouride) { TentangArtifact() }
-        val jenis = JENIS[t.kind] ?: t.kind
-        return KartuArtifact(t.pages.firstOrNull()?.let { h.copy(path = it.path) } ?: h, t.title ?: rapikan(h.nama), if (t.pages.size > 1) "$jenis, ${t.pages.size} halaman" else jenis)
+    private suspend fun artifactCard(h: ArtifactPage): ArtifactCard {
+        val t = try { nouride.artifactInfo(h) } catch (_: NourideRejected) { ArtifactInfo() }
+        val kind = KIND_NAMES[t.kind] ?: t.kind
+        return ArtifactCard(t.pages.firstOrNull()?.let { h.copy(path = it.path) } ?: h, t.title ?: prettify(h.name), if (t.pages.size > 1) "$kind, ${t.pages.size} halaman" else kind)
     }
 
-    suspend fun bukaProyek(id: String): IsiProyek = coroutineScope {
-        val instruksi = async { nouride.berkas(id, "SOUL.md") }; val catatan = async { nouride.berkas(id, "MEMORY.md") }
-        val berkas = async { koleksi(id)?.let { nouride.dokumen(it) }.orEmpty() }
-        IsiProyek(instruksi.await(), catatan.await(), berkas.await())
+    suspend fun openProject(id: String): ProjectContents = coroutineScope {
+        val instructions = async { nouride.files(id, "SOUL.md") }; val notes = async { nouride.files(id, "MEMORY.md") }
+        val files = async { knowledge(id)?.let { nouride.listDocuments(it) }.orEmpty() }
+        ProjectContents(instructions.await(), notes.await(), files.await())
     }
-    suspend fun simpanInstruksi(id: String, baru: String, tadinya: String) = nouride.simpanBerkas(id, "SOUL.md", baru, tadinya)
-    suspend fun buatProyek(nama: String, keterangan: String, instruksi: String, bolehPerintah: Boolean): String {
-        val utama = agents.find { it.id == _isi.value.utama }
-        val id = nouride.buatAgent(idBaru(nama, agents.map { it.id }.toSet()), nama.trim(), keterangan.trim(), instruksi.trim(), utama?.model.orEmpty(), utama?.provider?.ifEmpty { null }, bolehPerintah)
-        segarkan()
+    suspend fun saveInstructions(id: String, fresh: String, expected: String) = nouride.saveFile(id, "SOUL.md", fresh, expected)
+    suspend fun createProject(name: String, caption: String, instructions: String, allowCommands: Boolean): String {
+        val main = agents.find { it.id == _contents.value.main }
+        val id = nouride.createAgent(newId(name, agents.map { it.id }.toSet()), name.trim(), caption.trim(), instructions.trim(), main?.model.orEmpty(), main?.provider?.ifEmpty { null }, allowCommands)
+        refresh()
         return id
     }
-    suspend fun tambahBerkas(id: String, berkas: List<Berkas>): List<DokumenKawat> {
-        val p = _isi.value.proyek.find { it.id == id }
-        // Namanya bisa bentrok dengan koleksi lain, jadi ditambah id agent-nya.
-        val k = koleksi(id) ?: nouride.buatKoleksi("${p?.nama ?: id} ($id)", p?.keterangan.orEmpty(), id)?.id ?: throw DitolakNouride(0, "Tempat file proyeknya belum bisa dibuat.")
-        nouride.tambahDokumen(k, berkas)
-        return nouride.dokumen(k)
+    suspend fun addFiles(id: String, files: List<Upload>): List<WireDocument> {
+        val p = _contents.value.projects.find { it.id == id }
+        // The name could clash with another collection, so the agent's id is added.
+        val k = knowledge(id) ?: nouride.createCollection("${p?.name ?: id} ($id)", p?.caption.orEmpty(), id)?.id ?: throw NourideRejected(0, "Tempat file proyeknya belum bisa dibuat.")
+        nouride.addDocuments(k, files)
+        return nouride.listDocuments(k)
     }
-    suspend fun hapusBerkas(id: String, path: String): List<DokumenKawat> { val k = koleksi(id) ?: return emptyList(); nouride.hapusDokumen(k, path); return nouride.dokumen(k) }
-    private suspend fun koleksi(id: String) = nouride.koleksi().find { !it.archived && it.agents == listOf(id) }?.id
+    suspend fun deleteFile(id: String, path: String): List<WireDocument> { val k = knowledge(id) ?: return emptyList(); nouride.deleteDocument(k, path); return nouride.listDocuments(k) }
+    private suspend fun knowledge(id: String) = nouride.knowledge().find { !it.archived && it.agents == listOf(id) }?.id
 
     companion object {
-        private val JENIS = mapOf("html" to "Halaman", "markdown" to "Tulisan", "table" to "Tabel", "pdf" to "PDF", "picture" to "Gambar", "video" to "Video", "audio" to "Suara")
-        fun rapikan(nama: String) = nama.replace(Regex("[-_]"), " ").replaceFirstChar { it.uppercase() }
-        /** Huruf kecil, angka, dan tanda hubung, tidak bentrok dengan yang sudah ada. */
-        fun idBaru(nama: String, terpakai: Set<String>): String {
-            val polos = Normalizer.normalize(nama.lowercase(), Normalizer.Form.NFKD).replace(Regex("[^a-z0-9]+"), "-").replace(Regex("^[^a-z]+|-+$"), "").take(26).trimEnd('-')
-            val dasar = when { polos.isEmpty() -> "proyek"; polos.length < 2 -> "$polos-proyek"; else -> polos }
-            return generateSequence(1) { it + 1 }.map { if (it == 1) dasar else "$dasar-$it" }.first { it !in terpakai }
+        private val KIND_NAMES = mapOf("html" to "Halaman", "markdown" to "Tulisan", "table" to "Tabel", "pdf" to "PDF", "picture" to "Gambar", "video" to "Video", "audio" to "Suara")
+        fun prettify(name: String) = name.replace(Regex("[-_]"), " ").replaceFirstChar { it.uppercase() }
+        /** Lowercase letters, digits and hyphens, without clashing with an existing one. */
+        fun newId(name: String, taken: Set<String>): String {
+            val plain = Normalizer.normalize(name.lowercase(), Normalizer.Form.NFKD).replace(Regex("[^a-z0-9]+"), "-").replace(Regex("^[^a-z]+|-+$"), "").take(26).trimEnd('-')
+            val baseline = when { plain.isEmpty() -> "proyek"; plain.length < 2 -> "$plain-proyek"; else -> plain }
+            return generateSequence(1) { it + 1 }.map { if (it == 1) baseline else "$baseline-$it" }.first { it !in taken }
         }
     }
 }
 
-/** Satu baris tabel CSV, dengan kutipan dan koma di dalamnya. */
-fun bacaCsv(teks: String): List<List<String>> {
-    val hasil = mutableListOf<List<String>>(); var baris = mutableListOf<String>(); val sel = StringBuilder(); var kutip = false; var i = 0
-    while (i < teks.length) {
-        val c = teks[i]
+/** Parses CSV, with quotes and commas inside cells. */
+fun parseCsv(text: String): List<List<String>> {
+    val results = mutableListOf<List<String>>(); var rows = mutableListOf<String>(); val cells = StringBuilder(); var quoted = false; var i = 0
+    while (i < text.length) {
+        val c = text[i]
         when {
-            kutip && c == '"' && teks.getOrNull(i + 1) == '"' -> { sel.append('"'); i++ }
-            c == '"' -> kutip = !kutip
-            !kutip && c == ',' -> { baris += sel.toString(); sel.clear() }
-            !kutip && c == '\n' -> { baris += sel.toString().trimEnd('\r'); sel.clear(); hasil += baris; baris = mutableListOf() }
-            else -> sel.append(c)
+            quoted && c == '"' && text.getOrNull(i + 1) == '"' -> { cells.append('"'); i++ }
+            c == '"' -> quoted = !quoted
+            !quoted && c == ',' -> { rows += cells.toString(); cells.clear() }
+            !quoted && c == '\n' -> { rows += cells.toString().trimEnd('\r'); cells.clear(); results += rows; rows = mutableListOf() }
+            else -> cells.append(c)
         }
         i++
     }
-    if (sel.isNotEmpty() || baris.isNotEmpty()) { baris += sel.toString(); hasil += baris }
-    return hasil
+    if (cells.isNotEmpty() || rows.isNotEmpty()) { rows += cells.toString(); results += rows }
+    return results
 }

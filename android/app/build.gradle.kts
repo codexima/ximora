@@ -8,9 +8,9 @@ android {
         versionCode = (System.getenv("GITHUB_RUN_NUMBER") ?: "1").toInt(); versionName = "0.2.$versionCode"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
-    // Kunci tetap lewat secret di GitHub, kalau ada. Tanpa itu dipakai kunci debug bikinan mesin perakitnya. Tidak ada kunci di repo.
-    val kunci = System.getenv("PAIMON_KEYSTORE")
-    if (kunci != null) signingConfigs.getByName("debug") { storeFile = file(kunci); storePassword = System.getenv("PAIMON_KEYSTORE_PASSWORD"); keyAlias = System.getenv("PAIMON_KEY_ALIAS"); keyPassword = System.getenv("PAIMON_KEYSTORE_PASSWORD") }
+    // A fixed key comes from GitHub secrets, if they exist. Without them the build machine's own debug key is used. No key lives in the repository.
+    val keystore = System.getenv("PAIMON_KEYSTORE")
+    if (keystore != null) signingConfigs.getByName("debug") { storeFile = file(keystore); storePassword = System.getenv("PAIMON_KEYSTORE_PASSWORD"); keyAlias = System.getenv("PAIMON_KEY_ALIAS"); keyPassword = System.getenv("PAIMON_KEYSTORE_PASSWORD") }
     buildFeatures { compose = true; buildConfig = true }
     compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
     sourceSets.named("main") { assets.directories += "../../shared/frame" }

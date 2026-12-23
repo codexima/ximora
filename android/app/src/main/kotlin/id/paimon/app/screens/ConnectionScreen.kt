@@ -15,22 +15,22 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import id.paimon.app.BuildConfig
 import id.paimon.app.R
-import id.paimon.app.ui.BarisPilih
-import id.paimon.app.ui.Kepala
+import id.paimon.app.ui.PickRow
+import id.paimon.app.ui.TopBar
 import id.paimon.app.ui.LocalPaimonColors
-import id.paimon.app.ui.TombolIkon
+import id.paimon.app.ui.AppIconButton
 
 @Composable
-fun ConnectionScreen(p: Pemandu) {
-    val w = LocalPaimonColors.current; val gaya = MaterialTheme.typography; val mesin = remember { WebView.getCurrentWebViewPackage()?.let { "${it.packageName} ${it.versionName}" } ?: "WebView nggak ketemu" }
+fun ConnectionScreen(p: Navigator) {
+    val w = LocalPaimonColors.current; val type = MaterialTheme.typography; val engine = remember { WebView.getCurrentWebViewPackage()?.let { "${it.packageName} ${it.versionName}" } ?: "WebView nggak ketemu" }
     Column(Modifier.fillMaxSize()) {
-        Kepala("Sambungan", { TombolIkon(R.drawable.ic_back, "Kembali") { p.kembali() } })
+        TopBar("Sambungan", { AppIconButton(R.drawable.ic_back, "Kembali") { p.goBack() } })
         Column(Modifier.verticalScroll(rememberScrollState()).padding(16.dp), Arrangement.spacedBy(12.dp)) {
-            Text("Server tiruan di HP ini", style = gaya.titleLarge)
-            Text("Semua obrolan, proyek, dan artifact di sini contoh. Belum ada yang dikirim ke Nouride di VPS atau ke internet, dan isinya mulai lagi tiap app-nya dimatikan.", style = gaya.bodyLarge)
-            Text("Sambungan ke VPS dipasang di versi berikutnya, setelah jalurnya siap.", color = w.redup, style = gaya.bodyLarge)
-            BarisPilih("Tes kurungan artifact", "Ngecek kalau halaman buatan agent nggak bisa keluar dari tempatnya", ikon = R.drawable.ic_test) { p.ke(Tujuan("tes")) }
-            Text("PAIMON ${BuildConfig.VERSION_NAME}\n$mesin", color = w.redup, style = gaya.bodySmall)
+            Text("Server tiruan di HP ini", style = type.titleLarge)
+            Text("Semua obrolan, proyek, dan artifact di sini contoh. Belum ada yang dikirim ke Nouride di VPS atau ke internet, dan isinya mulai lagi tiap app-nya dimatikan.", style = type.bodyLarge)
+            Text("Sambungan ke VPS dipasang di versi berikutnya, setelah jalurnya siap.", color = w.muted, style = type.bodyLarge)
+            PickRow("Tes kurungan artifact", "Ngecek kalau halaman buatan agent nggak bisa keluar dari tempatnya", icon = R.drawable.ic_test) { p.goTo(Destination("sandbox-test")) }
+            Text("PAIMON ${BuildConfig.VERSION_NAME}\n$engine", color = w.muted, style = type.bodySmall)
         }
     }
 }

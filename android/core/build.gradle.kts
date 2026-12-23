@@ -7,6 +7,6 @@ dependencies {
     api("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.10.2")
     testImplementation(kotlin("test"))
 }
-// Kasusnya sama dengan yang dipakai tes web.
+// The same cases that the web tests use.
 sourceSets.test { resources.srcDir("../../shared/cases") }
 tasks.test { useJUnitPlatform(); testLogging { events("failed", "passed"); exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL } }

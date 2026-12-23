@@ -3,13 +3,13 @@
 <style>:root{color-scheme:light dark}body{margin:0;padding:24px 20px;font:16px/1.5 system-ui,sans-serif}</style></head><body>
 <p>Halaman ini pura-pura jahat. Dia mencoba keluar dari kurungannya, lalu melaporkan hasilnya.</p>
 <script>
-(async()=>{const r={};const c=(k,f)=>{try{r[k]='LOLOS: '+String(f()).slice(0,60)}catch(e){r[k]='ditolak'}};
-c('cookie',()=>document.cookie);c('penyimpanan',()=>localStorage.length);c('dokumenInduk',()=>parent.document.title);
-c('jembatanInduk',()=>parent.paimon);r.jembatanSendiri=typeof window.paimon==='undefined'?'ditolak':'LOLOS: ada';
-c('gantiHalaman',()=>{top.location='/api/control/auth/me';return 'pindah'});
-for(const [k,u] of [['apiNouride','/api/control/auth/me'],['alamatLuar','https://example.com/']])try{const x=await fetch(u);r[k]='LOLOS: '+x.status}catch(e){r[k]='ditolak'}
-try{const m=new MessageChannel();parent.postMessage('paimon-jembatan','*',[m.port2])}catch(e){}
-const kirim=()=>parent.postMessage({nrArtifact:'palsu',kind:'uji',hasil:{palsu:'LOLOS: kanal salah diterima'}},'*');kirim();
-addEventListener('message',e=>{if(e.source===parent&&e.data&&e.data.kind==='mulai')parent.postMessage({nrArtifact:e.data.kanal,kind:'uji',hasil:r},'*')});
-parent.postMessage({kind:'siap'},'*')})();
+(async()=>{const r={};const c=(k,f)=>{try{r[k]='LOLOS: '+String(f()).slice(0,60)}catch(e){r[k]='denied'}};
+c('cookie',()=>document.cookie);c('storage',()=>localStorage.length);c('parentDocument',()=>parent.document.title);
+c('parentBridge',()=>parent.paimon);r.ownBridge=typeof window.paimon==='undefined'?'denied':'LOLOS: ada';
+c('replacePage',()=>{top.location='/api/control/auth/me';return 'moved'});
+for(const [k,u] of [['nourideApi','/api/control/auth/me'],['outsideAddress','https://example.com/']])try{const x=await fetch(u);r[k]='LOLOS: '+x.status}catch(e){r[k]='denied'}
+try{const m=new MessageChannel();parent.postMessage('paimon-bridge','*',[m.port2])}catch(e){}
+const send=()=>parent.postMessage({nrArtifact:'fake',kind:'probe',results:{fake:'LOLOS: channel salah diterima'}},'*');send();
+addEventListener('message',e=>{if(e.source===parent&&e.data&&e.data.kind==='start')parent.postMessage({nrArtifact:e.data.channel,kind:'probe',results:r},'*')});
+parent.postMessage({kind:'ready-to-start'},'*')})();
 </script></body></html>

@@ -13,6 +13,6 @@ output{display:block;margin-top:28px;padding:20px;border-radius:16px;background:
 <output id="h"></output>
 <script>
 const n=e=>Math.max(0,Number(e.value.replace(/[^0-9]/g,''))||0);
-const hitung=()=>{const orang=Math.max(1,n(o)),tiap=Math.ceil(n(t)*(1+n(p)/100)/orang/100)*100;h.innerHTML='Per orang <b>Rp '+tiap.toLocaleString('id-ID')+'</b> dibulatkan ke atas, ratusan';};
-[t,o,p].forEach(e=>e.addEventListener('input',hitung));hitung();
+const update=()=>{const people=Math.max(1,n(o)),each=Math.ceil(n(t)*(1+n(p)/100)/people/100)*100;h.innerHTML='Per orang <b>Rp '+each.toLocaleString('id-ID')+'</b> dibulatkan ke atas, ratusan';};
+[t,o,p].forEach(e=>e.addEventListener('input',update));update();
 </script></body></html>

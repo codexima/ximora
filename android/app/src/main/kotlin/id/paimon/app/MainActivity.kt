@@ -27,27 +27,27 @@ import androidx.compose.ui.unit.dp
 import id.paimon.app.screens.AppShell
 import id.paimon.app.ui.LocalPaimonColors
 import id.paimon.app.ui.PaimonTheme
-import id.paimon.app.ui.Tombol
+import id.paimon.app.ui.AppButton
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(b: Bundle?) {
         super.onCreate(b); enableEdgeToEdge()
-        val pusat = application as PaimonApplication
+        val app = application as PaimonApplication
         setContent { PaimonTheme {
-            var catatan by remember { mutableStateOf(pusat.catatanMati.takeIf { it.exists() }?.readText()) }
-            catatan?.let { SebabMati(it) { pusat.catatanMati.delete(); catatan = null } } ?: AppShell(pusat)
+            var notes by remember { mutableStateOf(app.crashReport.takeIf { it.exists() }?.readText()) }
+            notes?.let { CrashScreen(it) { app.crashReport.delete(); notes = null } } ?: AppShell(app)
         } }
     }
 }
 
 @Composable
-private fun SebabMati(isi: String, lanjut: () -> Unit) {
+private fun CrashScreen(contents: String, onContinue: () -> Unit) {
     val c = LocalContext.current; val w = LocalPaimonColors.current
-    Column(Modifier.fillMaxSize().background(w.latar).safeDrawingPadding().padding(24.dp), Arrangement.spacedBy(14.dp)) {
+    Column(Modifier.fillMaxSize().background(w.backdrop).safeDrawingPadding().padding(24.dp), Arrangement.spacedBy(14.dp)) {
         Text("Tadi app-nya mati sendiri", style = MaterialTheme.typography.headlineMedium)
-        Text("Catatan di bawah cuma ada di HP ini. Bagikan kalau mau dibetulkan.", color = w.redup)
-        Tombol("Bagikan catatannya", utama = true) { c.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, isi), null)) }
-        Tombol("Lanjut buka app", klik = lanjut)
-        SelectionContainer(Modifier.weight(1f).verticalScroll(rememberScrollState())) { Text(isi, color = w.redup, style = MaterialTheme.typography.bodySmall) }
+        Text("Catatan di bawah cuma ada di HP ini. Bagikan kalau mau dibetulkan.", color = w.muted)
+        AppButton("Bagikan catatannya", main = true) { c.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, contents), null)) }
+        AppButton("Lanjut buka app", onTap = onContinue)
+        SelectionContainer(Modifier.weight(1f).verticalScroll(rememberScrollState())) { Text(contents, color = w.muted, style = MaterialTheme.typography.bodySmall) }
     }
 }

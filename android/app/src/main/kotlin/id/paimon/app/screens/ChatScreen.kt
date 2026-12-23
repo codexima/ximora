@@ -50,95 +50,95 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import id.paimon.app.R
-import id.paimon.app.Tempat
-import id.paimon.app.ui.BarisPilih
-import id.paimon.app.ui.Ikon
-import id.paimon.app.ui.Kepala
+import id.paimon.app.ChatPlace
+import id.paimon.app.ui.PickRow
+import id.paimon.app.ui.AppIcon
+import id.paimon.app.ui.TopBar
 import id.paimon.app.ui.LocalPaimonColors
-import id.paimon.app.ui.Tombol
-import id.paimon.app.ui.TombolIkon
+import id.paimon.app.ui.AppButton
+import id.paimon.app.ui.AppIconButton
 import id.paimon.app.ui.RichText
-import id.paimon.core.Giliran
-import id.paimon.core.IzinAlat
-import id.paimon.core.Keadaan
+import id.paimon.core.Exchange
+import id.paimon.core.ToolApproval
+import id.paimon.core.TurnState
 import id.paimon.core.Chat
-import id.paimon.core.Putusan
+import id.paimon.core.Decision
 import id.paimon.core.Workspace
 import kotlinx.coroutines.CancellationException
 
-/** Aliran cuma hidup selama layarnya terlihat. */
+/** The stream only lives while its screen is visible. */
 @Composable
-fun IkutiSelamaTerlihat(o: Chat, t: Tempat, p: Pemandu) {
-    val hidup = LocalLifecycleOwner.current
-    LaunchedEffect(o) { hidup.repeatOnLifecycle(Lifecycle.State.STARTED) { try { o.ikuti(t.sesi, t.chat, t.gateway) } catch (e: CancellationException) { throw e } catch (e: Exception) { p.kabari(e.message ?: "Obrolannya berhenti. Buka ulang app-nya.") } } }
+fun FollowWhileVisible(o: Chat, t: ChatPlace, p: Navigator) {
+    val live = LocalLifecycleOwner.current
+    LaunchedEffect(o) { live.repeatOnLifecycle(Lifecycle.State.STARTED) { try { o.follow(t.session, t.chat, t.gateway) } catch (e: CancellationException) { throw e } catch (e: Exception) { p.notify(e.message ?: "Obrolannya berhenti. Buka ulang app-nya.") } } }
 }
 
 @Composable
-fun ChatScreen(p: Pemandu, t: Tempat) {
-    val o = remember(t) { p.pusat.obrolan(t) }; val layar by o.layar.collectAsStateWithLifecycle(); val rumah by p.pusat.rumah.isi.collectAsStateWithLifecycle(); val w = LocalPaimonColors.current
-    IkutiSelamaTerlihat(o, t, p)
-    val gulung = rememberLazyListState(); var ikut by rememberSaveable { mutableStateOf(true) }; val akhir = layar.giliran.lastOrNull(); val jalan = akhir?.keadaan == Keadaan.Jalan
-    // Layar ikut turun selama kamu di ujung bawah. Begitu digeser ke atas, dibiarkan di tempatmu.
-    LaunchedEffect(gulung) { snapshotFlow { gulung.isScrollInProgress to gulung.canScrollForward }.collect { (geser, bisaTurun) -> if (geser) ikut = !bisaTurun else if (!bisaTurun && gulung.layoutInfo.totalItemsCount > 1) ikut = true } }
-    LaunchedEffect(akhir, layar.giliran.size) { if (ikut && layar.giliran.isNotEmpty()) gulung.scrollToItem(layar.giliran.size) }
-    LaunchedEffect(jalan) { if (!jalan && akhir != null) p.coba { p.pusat.rumah.segarkan() } }
+fun ChatScreen(p: Navigator, t: ChatPlace) {
+    val o = remember(t) { p.app.chatFor(t) }; val state by o.state.collectAsStateWithLifecycle(); val workspace by p.app.workspace.contents.collectAsStateWithLifecycle(); val w = LocalPaimonColors.current
+    FollowWhileVisible(o, t, p)
+    val listState = rememberLazyListState(); var following by rememberSaveable { mutableStateOf(true) }; val last = state.exchanges.lastOrNull(); val isRunning = last?.state == TurnState.Running
+    // The view follows along while you are at the bottom. Once you scroll up, it stays where you are.
+    LaunchedEffect(listState) { snapshotFlow { listState.isScrollInProgress to listState.canScrollForward }.collect { (dragging, canScrollDown) -> if (dragging) following = !canScrollDown else if (!canScrollDown && listState.layoutInfo.totalItemsCount > 1) following = true } }
+    LaunchedEffect(last, state.exchanges.size) { if (following && state.exchanges.isNotEmpty()) listState.scrollToItem(state.exchanges.size) }
+    LaunchedEffect(isRunning) { if (!isRunning && last != null) p.attempt { p.app.workspace.refresh() } }
 
     Column(Modifier.fillMaxSize()) {
-        val sesi = rumah.obrolan.find { it.id == t.sesi }; var menu by remember { mutableStateOf(false) }; var yakin by remember { mutableStateOf(false) }
-        Kepala(sesi?.title ?: "Obrolan baru", { TombolIkon(R.drawable.ic_back, "Kembali") { p.kembali() } }, rumah.namaProyek(t.agent)) {
-            rumah.proyek.find { it.id == t.agent }?.let { TombolIkon(R.drawable.ic_project, "Buka proyek ${it.nama}") { p.ke(Tujuan.proyek(it.id)) } }
-            Box { TombolIkon(R.drawable.ic_more, "Pilihan lain") { menu = true }; DropdownMenu(menu, { menu = false }, containerColor = w.angkat) { DropdownMenuItem({ Text("Hapus obrolan") }, { menu = false; yakin = true }) } }
+        val session = workspace.chats.find { it.id == t.session }; var menu by remember { mutableStateOf(false) }; var confirming by remember { mutableStateOf(false) }
+        TopBar(session?.title ?: "Obrolan baru", { AppIconButton(R.drawable.ic_back, "Kembali") { p.goBack() } }, workspace.projectName(t.agent)) {
+            workspace.projects.find { it.id == t.agent }?.let { AppIconButton(R.drawable.ic_project, "Buka proyek ${it.name}") { p.goTo(Destination.project(it.id)) } }
+            Box { AppIconButton(R.drawable.ic_more, "Pilihan lain") { menu = true }; DropdownMenu(menu, { menu = false }, containerColor = w.raised) { DropdownMenuItem({ Text("Hapus obrolan") }, { menu = false; confirming = true }) } }
         }
-        if (yakin) AlertDialog({ yakin = false }, { Tombol("Hapus", utama = true) { yakin = false; p.coba { p.pusat.rumah.hapus(t.sesi); p.kembali() } } }, dismissButton = { Tombol("Batal") { yakin = false } }, title = { Text("Hapus obrolan ini?") }, text = { Text("Isinya hilang dari Nouride juga, dan nggak bisa dibalikin.") })
-        if (!layar.nyambung && layar.pesan != null) Text("Lagi nyambung lagi. Yang sudah ada tetap bisa dibaca.", Modifier.fillMaxWidth().background(w.petak).padding(horizontal = 16.dp, vertical = 10.dp).semantics { liveRegion = LiveRegionMode.Polite }, style = MaterialTheme.typography.bodySmall)
-        LazyColumn(Modifier.weight(1f).fillMaxWidth().testTag("isi-obrolan"), gulung, contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(24.dp)) {
-            if (layar.giliran.isEmpty()) item { Text("Lagi dibuka…", color = w.redup) }
-            items(layar.giliran, key = { it.id }) { g -> SatuGiliran(p, t, o, g, g === akhir) }
-            item(key = "ujung") { Box(Modifier) }
+        if (confirming) AlertDialog({ confirming = false }, { AppButton("Hapus", main = true) { confirming = false; p.attempt { p.app.workspace.discard(t.session); p.goBack() } } }, dismissButton = { AppButton("Batal") { confirming = false } }, title = { Text("Hapus obrolan ini?") }, text = { Text("Isinya hilang dari Nouride juga, dan nggak bisa dibalikin.") })
+        if (!state.connected && state.message != null) Text("Lagi nyambung lagi. Yang sudah ada tetap bisa dibaca.", Modifier.fillMaxWidth().background(w.tile).padding(horizontal = 16.dp, vertical = 10.dp).semantics { liveRegion = LiveRegionMode.Polite }, style = MaterialTheme.typography.bodySmall)
+        LazyColumn(Modifier.weight(1f).fillMaxWidth().testTag("chat-body"), listState, contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(24.dp)) {
+            if (state.exchanges.isEmpty()) item { Text("Lagi dibuka…", color = w.muted) }
+            items(state.exchanges, key = { it.id }) { g -> ExchangeView(p, t, o, g, g === last) }
+            item(key = "end") { Box(Modifier) }
         }
-        MessageInput(p, if (jalan) "Sela kerjanya" else "Balas", Modifier.padding(horizontal = 12.dp, vertical = 8.dp), jalan, henti = { p.coba { o.hentikan() } }) { teks, berkas -> ikut = true; o.kirim(teks, berkas) }
+        MessageInput(p, if (isRunning) "Sela kerjanya" else "Balas", Modifier.padding(horizontal = 12.dp, vertical = 8.dp), isRunning, onStop = { p.attempt { o.stopTurn() } }) { text, files -> following = true; o.send(text, files) }
     }
 }
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun SatuGiliran(p: Pemandu, t: Tempat, o: Chat, g: Giliran, akhir: Boolean) = Column(Modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp)) {
-    val w = LocalPaimonColors.current; val gaya = MaterialTheme.typography
-    if (g.pertanyaan.isNotEmpty() || g.lampiran.isNotEmpty()) Column(Modifier.align(Alignment.End).padding(start = 40.dp).clip(RoundedCornerShape(20.dp)).background(w.petak).padding(horizontal = 16.dp, vertical = 11.dp), Arrangement.spacedBy(6.dp)) {
-        g.lampiran.forEach { Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) { Ikon(R.drawable.ic_file, warna = w.redup, ukuran = 17.dp); Text(it, style = gaya.bodySmall) } }
-        if (g.pertanyaan.isNotEmpty()) SelectionContainer { Text(g.pertanyaan, style = gaya.bodyLarge) }
+private fun ExchangeView(p: Navigator, t: ChatPlace, o: Chat, g: Exchange, last: Boolean) = Column(Modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp)) {
+    val w = LocalPaimonColors.current; val type = MaterialTheme.typography
+    if (g.question.isNotEmpty() || g.attachments.isNotEmpty()) Column(Modifier.align(Alignment.End).padding(start = 40.dp).clip(RoundedCornerShape(20.dp)).background(w.tile).padding(horizontal = 16.dp, vertical = 11.dp), Arrangement.spacedBy(6.dp)) {
+        g.attachments.forEach { Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) { AppIcon(R.drawable.ic_file, color = w.muted, iconSize = 17.dp); Text(it, style = type.bodySmall) } }
+        if (g.question.isNotEmpty()) SelectionContainer { Text(g.question, style = type.bodyLarge) }
     }
-    if (g.langkah.isNotEmpty()) Langkah(g)
-    if (g.jawaban.isNotEmpty()) RichText(g.jawaban) else if (g.keadaan == Keadaan.Jalan && g.langkah.isEmpty()) Text("Lagi mikir…", color = w.redup, style = gaya.bodyMedium)
-    g.izin?.let { KartuIzin(it, g.keadaan == Keadaan.Jalan) { putusan -> p.coba { o.jawab(it.id, putusan) } } }
-    g.artifact.forEach { a -> BarisPilih(Workspace.rapikan(a.nama), if (a.path.endsWith(".md")) "Tulisan" else if (a.path.endsWith(".csv")) "Tabel" else "Halaman, ketuk buat buka", Modifier.border(1.dp, w.garis, RoundedCornerShape(16.dp)), benih = a.id) { p.ke(Tujuan.artifact(a, Workspace.rapikan(a.nama), t)) } }
-    if (akhir && g.pilihan.isNotEmpty()) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) { g.pilihan.forEach { x -> Tombol(x) { p.coba { o.kirim(x) } } } }
-    when (g.keadaan) { Keadaan.Gagal -> "Berhenti karena gagal. ${g.galat.orEmpty()}"; Keadaan.Dihentikan -> "Dihentikan"; else -> null }?.let { Text(it, color = w.aksen, style = gaya.bodyMedium) }
+    if (g.steps.isNotEmpty()) StepsView(g)
+    if (g.answer.isNotEmpty()) RichText(g.answer) else if (g.state == TurnState.Running && g.steps.isEmpty()) Text("Lagi mikir…", color = w.muted, style = type.bodyMedium)
+    g.approvals?.let { ApprovalCard(it, g.state == TurnState.Running) { decision -> p.attempt { o.respond(it.id, decision) } } }
+    g.artifact.forEach { a -> PickRow(Workspace.prettify(a.name), if (a.path.endsWith(".md")) "Tulisan" else if (a.path.endsWith(".csv")) "Tabel" else "Halaman, ketuk buat buka", Modifier.border(1.dp, w.hairline, RoundedCornerShape(16.dp)), seed = a.id) { p.goTo(Destination.artifact(a, Workspace.prettify(a.name), t)) } }
+    if (last && g.choices.isNotEmpty()) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) { g.choices.forEach { x -> AppButton(x) { p.attempt { o.send(x) } } } }
+    when (g.state) { TurnState.Failed -> "Berhenti karena gagal. ${g.failureText.orEmpty()}"; TurnState.Stopped -> "Dihentikan"; else -> null }?.let { Text(it, color = w.accent, style = type.bodyMedium) }
 }
 
-/** Satu baris ringkas, dan rinciannya kalau diketuk. */
+/** One short line, with the details on tap. */
 @Composable
-private fun Langkah(g: Giliran) {
-    val w = LocalPaimonColors.current; val gaya = MaterialTheme.typography; var buka by rememberSaveable(g.id) { mutableStateOf(false) }; val s = g.langkah.last(); val ukuran = g.sibuk?.substringAfter("· ")
-    val ringkas = when { g.keadaan == Keadaan.Jalan && ukuran != null -> "${s.teks}, $ukuran"; g.keadaan == Keadaan.Jalan -> s.teks; else -> "${g.langkah.size} langkah" + if (g.langkah.any { it.keadaan == Keadaan.Gagal }) ", ada yang gagal" else "" }
+private fun StepsView(g: Exchange) {
+    val w = LocalPaimonColors.current; val type = MaterialTheme.typography; var expanded by rememberSaveable(g.id) { mutableStateOf(false) }; val s = g.steps.last(); val progress = g.busy?.substringAfter("· ")
+    val summaryLine = when { g.state == TurnState.Running && progress != null -> "${s.text}, $progress"; g.state == TurnState.Running -> s.text; else -> "${g.steps.size} langkah" + if (g.steps.any { it.state == TurnState.Failed }) ", ada yang gagal" else "" }
     Column {
-        Row(Modifier.clip(RoundedCornerShape(12.dp)).clickable(role = Role.Button, onClickLabel = if (buka) "Tutup rincian" else "Lihat rincian") { buka = !buka }.heightIn(min = 48.dp).padding(end = 8.dp), Arrangement.spacedBy(6.dp), Alignment.CenterVertically) { Text(ringkas, Modifier.weight(1f, false), color = w.redup, style = gaya.bodyMedium, maxLines = 2, overflow = TextOverflow.Ellipsis); Ikon(if (buka) R.drawable.ic_expand else R.drawable.ic_forward, warna = w.redup, ukuran = 16.dp) }
-        if (buka) Column(Modifier.clip(RoundedCornerShape(14.dp)).background(w.petak).fillMaxWidth().padding(14.dp), Arrangement.spacedBy(10.dp)) { g.langkah.forEach { l -> Column { Text(l.teks + when (l.keadaan) { Keadaan.Gagal -> ", gagal"; Keadaan.Jalan -> ", lagi jalan"; else -> "" }, color = if (l.keadaan == Keadaan.Gagal) w.aksen else w.tinta, style = gaya.bodyMedium); l.rinci?.let { Text(it, color = w.redup, style = gaya.bodySmall) } } } }
+        Row(Modifier.clip(RoundedCornerShape(12.dp)).clickable(role = Role.Button, onClickLabel = if (expanded) "Tutup rincian" else "Lihat rincian") { expanded = !expanded }.heightIn(min = 48.dp).padding(end = 8.dp), Arrangement.spacedBy(6.dp), Alignment.CenterVertically) { Text(summaryLine, Modifier.weight(1f, false), color = w.muted, style = type.bodyMedium, maxLines = 2, overflow = TextOverflow.Ellipsis); AppIcon(if (expanded) R.drawable.ic_expand else R.drawable.ic_forward, color = w.muted, iconSize = 16.dp) }
+        if (expanded) Column(Modifier.clip(RoundedCornerShape(14.dp)).background(w.tile).fillMaxWidth().padding(14.dp), Arrangement.spacedBy(10.dp)) { g.steps.forEach { l -> Column { Text(l.text + when (l.state) { TurnState.Failed -> ", gagal"; TurnState.Running -> ", lagi jalan"; else -> "" }, color = if (l.state == TurnState.Failed) w.accent else w.ink, style = type.bodyMedium); l.detail?.let { Text(it, color = w.muted, style = type.bodySmall) } } } }
     }
 }
 
-/** Perintah lengkapnya selalu terbaca di atas tombolnya. */
+/** The full command is always readable above its buttons. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun KartuIzin(i: IzinAlat, hidup: Boolean, jawab: (Putusan) -> Unit) {
-    val w = LocalPaimonColors.current; val gaya = MaterialTheme.typography
-    Column(Modifier.fillMaxWidth().border(1.5.dp, w.aksen, RoundedCornerShape(18.dp)).padding(16.dp).testTag("kartu-izin"), Arrangement.spacedBy(12.dp)) {
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) { Ikon(R.drawable.ic_permission, warna = w.aksen); Text(i.judul, style = gaya.titleSmall) }
-        if (i.isi.isNotEmpty()) SelectionContainer { Text(i.isi, Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(w.petak).horizontalScroll(rememberScrollState()).padding(12.dp).widthIn(min = 200.dp), style = gaya.bodySmall.copy(fontFamily = FontFamily.Monospace)) }
+private fun ApprovalCard(i: ToolApproval, live: Boolean, respond: (Decision) -> Unit) {
+    val w = LocalPaimonColors.current; val type = MaterialTheme.typography
+    Column(Modifier.fillMaxWidth().border(1.5.dp, w.accent, RoundedCornerShape(18.dp)).padding(16.dp).testTag("approval-card"), Arrangement.spacedBy(12.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) { AppIcon(R.drawable.ic_permission, color = w.accent); Text(i.title, style = type.titleSmall) }
+        if (i.contents.isNotEmpty()) SelectionContainer { Text(i.contents, Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(w.tile).horizontalScroll(rememberScrollState()).padding(12.dp).widthIn(min = 200.dp), style = type.bodySmall.copy(fontFamily = FontFamily.Monospace)) }
         when {
-            i.putusan != null -> Text(when (i.putusan!!) { Putusan.Sekali -> "Kamu izinkan sekali"; Putusan.Seterusnya -> "Kamu izinkan seterusnya"; Putusan.Tolak -> "Kamu tolak" }, color = w.redup, style = gaya.bodyMedium)
-            hidup -> FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) { Tombol("Sekali ini", utama = true) { jawab(Putusan.Sekali) }; if (i.bisaSeterusnya) Tombol("Selalu") { jawab(Putusan.Seterusnya) }; Tombol("Tolak") { jawab(Putusan.Tolak) } }
-            else -> Text("Sudah lewat", color = w.redup, style = gaya.bodyMedium)
+            i.decision != null -> Text(when (i.decision!!) { Decision.Once -> "Kamu izinkan sekali"; Decision.Always -> "Kamu izinkan seterusnya"; Decision.Deny -> "Kamu tolak" }, color = w.muted, style = type.bodyMedium)
+            live -> FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) { AppButton("Sekali ini", main = true) { respond(Decision.Once) }; if (i.canAllowAlways) AppButton("Selalu") { respond(Decision.Always) }; AppButton("Tolak") { respond(Decision.Deny) } }
+            else -> Text("Sudah lewat", color = w.muted, style = type.bodyMedium)
         }
     }
 }

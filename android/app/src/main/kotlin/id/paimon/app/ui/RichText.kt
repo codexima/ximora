@@ -36,76 +36,76 @@ import androidx.compose.ui.text.withLink
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 
-sealed interface Blok {
-    data class Judul(val tingkat: Int, val teks: String) : Blok
-    data class Paragraf(val teks: String) : Blok
-    data class Butir(val tanda: String, val dalam: Int, val teks: String) : Blok
-    data class Kode(val teks: String) : Blok
-    data class Tabel(val baris: List<List<String>>) : Blok
-    data object Garis : Blok
+sealed interface Block {
+    data class Heading(val level: Int, val text: String) : Block
+    data class Paragraph(val text: String) : Block
+    data class Bullet(val marker: String, val indent: Int, val text: String) : Block
+    data class Code(val text: String) : Block
+    data class Table(val rows: List<List<String>>) : Block
+    data object Divider : Block
 }
 
-private val BUTIR = Regex("^(\\s*)([-*+]|\\d+[.)])\\s+(.*)")
-private val SEKAT = Regex("^\\s*\\|?\\s*:?-{2,}:?\\s*(\\|\\s*:?-{2,}:?\\s*)*\\|?\\s*$")
+private val BULLET = Regex("^(\\s*)([-*+]|\\d+[.)])\\s+(.*)")
+private val TABLE_DIVIDER = Regex("^\\s*\\|?\\s*:?-{2,}:?\\s*(\\|\\s*:?-{2,}:?\\s*)*\\|?\\s*$")
 
-/** Markdown secukupnya untuk jawaban agent. Yang tidak dikenal tetap tampil sebagai teks, tidak ada yang dibuang. */
-fun uraikan(teks: String): List<Blok> {
-    val hasil = mutableListOf<Blok>(); val baris = teks.lines(); val para = StringBuilder(); var i = 0
-    fun tutup() { if (para.isNotBlank()) hasil += Blok.Paragraf(para.toString().trim()); para.clear() }
-    fun sel(b: String) = b.trim().removePrefix("|").removeSuffix("|").split("|").map { it.trim() }
-    while (i < baris.size) {
-        val b = baris[i]; val butir = BUTIR.find(b)
+/** Just enough Markdown for agent replies. Anything unknown still shows as text; nothing is dropped. */
+fun parseBlocks(text: String): List<Block> {
+    val results = mutableListOf<Block>(); val rows = text.lines(); val paragraphText = StringBuilder(); var i = 0
+    fun flushBlock() { if (paragraphText.isNotBlank()) results += Block.Paragraph(paragraphText.toString().trim()); paragraphText.clear() }
+    fun cells(b: String) = b.trim().removePrefix("|").removeSuffix("|").split("|").map { it.trim() }
+    while (i < rows.size) {
+        val b = rows[i]; val bulletMatch = BULLET.find(b)
         when {
-            b.trimStart().startsWith("```") -> { tutup(); val kode = mutableListOf<String>(); i++; while (i < baris.size && !baris[i].trimStart().startsWith("```")) kode += baris[i++]; hasil += Blok.Kode(kode.joinToString("\n")) }
-            b.isBlank() -> tutup()
-            Regex("^#{1,6} ").containsMatchIn(b) -> { tutup(); hasil += Blok.Judul(b.takeWhile { it == '#' }.length, b.trimStart('#').trim()) }
-            Regex("^\\s*([-*_])(\\s*\\1){2,}\\s*$").matches(b) -> { tutup(); hasil += Blok.Garis }
-            "|" in b && i + 1 < baris.size && SEKAT.matches(baris[i + 1]) -> { tutup(); val isi = mutableListOf(sel(b)); i += 2; while (i < baris.size && "|" in baris[i]) isi += sel(baris[i++]); hasil += Blok.Tabel(isi); i-- }
-            butir != null -> { tutup(); hasil += Blok.Butir(butir.groupValues[2].let { if (it[0].isDigit()) it else "•" }, butir.groupValues[1].length / 2, butir.groupValues[3]) }
-            else -> { val h = hasil.lastOrNull(); if (para.isEmpty() && h is Blok.Butir && b.startsWith("  ")) hasil[hasil.lastIndex] = h.copy(teks = h.teks + "\n" + b.trim()) else para.append(b.removePrefix("> ")).append('\n') }
+            b.trimStart().startsWith("```") -> { flushBlock(); val code = mutableListOf<String>(); i++; while (i < rows.size && !rows[i].trimStart().startsWith("```")) code += rows[i++]; results += Block.Code(code.joinToString("\n")) }
+            b.isBlank() -> flushBlock()
+            Regex("^#{1,6} ").containsMatchIn(b) -> { flushBlock(); results += Block.Heading(b.takeWhile { it == '#' }.length, b.trimStart('#').trim()) }
+            Regex("^\\s*([-*_])(\\s*\\1){2,}\\s*$").matches(b) -> { flushBlock(); results += Block.Divider }
+            "|" in b && i + 1 < rows.size && TABLE_DIVIDER.matches(rows[i + 1]) -> { flushBlock(); val contents = mutableListOf(cells(b)); i += 2; while (i < rows.size && "|" in rows[i]) contents += cells(rows[i++]); results += Block.Table(contents); i-- }
+            bulletMatch != null -> { flushBlock(); results += Block.Bullet(bulletMatch.groupValues[2].let { if (it[0].isDigit()) it else "•" }, bulletMatch.groupValues[1].length / 2, bulletMatch.groupValues[3]) }
+            else -> { val h = results.lastOrNull(); if (paragraphText.isEmpty() && h is Block.Bullet && b.startsWith("  ")) results[results.lastIndex] = h.copy(text = h.text + "\n" + b.trim()) else paragraphText.append(b.removePrefix("> ")).append('\n') }
         }
         i++
     }
-    tutup()
-    return hasil
+    flushBlock()
+    return results
 }
 
-private val DALAM = Regex("`([^`]+)`|\\*\\*(.+?)\\*\\*|__(.+?)__|(?<![\\w*])\\*([^*\\s][^*]*?)\\*(?!\\w)|\\[([^]]+)]\\((https?://[^)\\s]+)\\)|(https?://[^\\s)]+)")
-fun hias(teks: String, w: PaimonColors): AnnotatedString = buildAnnotatedString {
-    val tautan = TextLinkStyles(SpanStyle(color = w.aksen, textDecoration = TextDecoration.Underline)); var dari = 0
-    for (m in DALAM.findAll(teks)) {
-        append(teks.substring(dari, m.range.first)); dari = m.range.last + 1; val g = m.groupValues
+private val INLINE = Regex("`([^`]+)`|\\*\\*(.+?)\\*\\*|__(.+?)__|(?<![\\w*])\\*([^*\\s][^*]*?)\\*(?!\\w)|\\[([^]]+)]\\((https?://[^)\\s]+)\\)|(https?://[^\\s)]+)")
+fun styled(text: String, w: PaimonColors): AnnotatedString = buildAnnotatedString {
+    val link = TextLinkStyles(SpanStyle(color = w.accent, textDecoration = TextDecoration.Underline)); var from = 0
+    for (m in INLINE.findAll(text)) {
+        append(text.substring(from, m.range.first)); from = m.range.last + 1; val g = m.groupValues
         when {
-            g[1].isNotEmpty() -> withStyle(SpanStyle(fontFamily = FontFamily.Monospace, background = w.petak)) { append(g[1]) }
-            g[2].isNotEmpty() || g[3].isNotEmpty() -> withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append(hias(g[2] + g[3], w)) }
+            g[1].isNotEmpty() -> withStyle(SpanStyle(fontFamily = FontFamily.Monospace, background = w.tile)) { append(g[1]) }
+            g[2].isNotEmpty() || g[3].isNotEmpty() -> withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append(styled(g[2] + g[3], w)) }
             g[4].isNotEmpty() -> withStyle(SpanStyle(fontStyle = FontStyle.Italic)) { append(g[4]) }
-            g[6].isNotEmpty() -> withLink(LinkAnnotation.Url(g[6], tautan)) { append(g[5]) }
-            else -> withLink(LinkAnnotation.Url(g[7], tautan)) { append(g[7]) }
+            g[6].isNotEmpty() -> withLink(LinkAnnotation.Url(g[6], link)) { append(g[5]) }
+            else -> withLink(LinkAnnotation.Url(g[7], link)) { append(g[7]) }
         }
     }
-    append(teks.substring(dari))
+    append(text.substring(from))
 }
 
 @Composable
-fun RichText(teks: String, modifier: Modifier = Modifier) {
-    val w = LocalPaimonColors.current; val blok = remember(teks) { uraikan(teks) }; val gaya = MaterialTheme.typography
-    SelectionContainer(modifier) { Column(verticalArrangement = Arrangement.spacedBy(10.dp)) { blok.forEach { b -> when (b) {
-        is Blok.Judul -> Text(remember(b, w) { hias(b.teks, w) }, Modifier.padding(top = 6.dp).semantics { heading() }, style = if (b.tingkat == 1) gaya.titleLarge else gaya.titleMedium)
-        is Blok.Paragraf -> Text(remember(b, w) { hias(b.teks, w) }, style = gaya.bodyLarge)
-        is Blok.Butir -> Row(Modifier.padding(start = (b.dalam * 16).dp)) { Text(b.tanda, Modifier.widthIn(min = 22.dp).padding(end = 6.dp), color = w.redup, style = gaya.bodyLarge); Text(remember(b, w) { hias(b.teks, w) }, style = gaya.bodyLarge) }
-        is Blok.Kode -> Text(b.teks, Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(w.petak).horizontalScroll(rememberScrollState()).padding(14.dp), style = gaya.bodySmall.copy(fontFamily = FontFamily.Monospace), softWrap = false)
-        is Blok.Tabel -> Tabel(b.baris)
-        Blok.Garis -> HorizontalDivider(color = w.garis)
+fun RichText(text: String, modifier: Modifier = Modifier) {
+    val w = LocalPaimonColors.current; val sseBlock = remember(text) { parseBlocks(text) }; val type = MaterialTheme.typography
+    SelectionContainer(modifier) { Column(verticalArrangement = Arrangement.spacedBy(10.dp)) { sseBlock.forEach { b -> when (b) {
+        is Block.Heading -> Text(remember(b, w) { styled(b.text, w) }, Modifier.padding(top = 6.dp).semantics { heading() }, style = if (b.level == 1) type.titleLarge else type.titleMedium)
+        is Block.Paragraph -> Text(remember(b, w) { styled(b.text, w) }, style = type.bodyLarge)
+        is Block.Bullet -> Row(Modifier.padding(start = (b.indent * 16).dp)) { Text(b.marker, Modifier.widthIn(min = 22.dp).padding(end = 6.dp), color = w.muted, style = type.bodyLarge); Text(remember(b, w) { styled(b.text, w) }, style = type.bodyLarge) }
+        is Block.Code -> Text(b.text, Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(w.tile).horizontalScroll(rememberScrollState()).padding(14.dp), style = type.bodySmall.copy(fontFamily = FontFamily.Monospace), softWrap = false)
+        is Block.Table -> Table(b.rows)
+        Block.Divider -> HorizontalDivider(color = w.hairline)
     } } } }
 }
 
-/** Tabel yang digeser ke samping kalau tidak muat. Lebar kolomnya ikut isi terpanjang, ada batasnya. */
+/** A table that scrolls sideways when it doesn't fit. Column widths follow the longest content, up to a limit. */
 @Composable
-fun Tabel(baris: List<List<String>>, modifier: Modifier = Modifier) {
-    val w = LocalPaimonColors.current; val kolom = baris.maxOfOrNull { it.size } ?: 0
-    val lebar = remember(baris) { (0 until kolom).map { k -> (baris.maxOf { it.getOrElse(k) { "" }.length } * 9 + 28).coerceIn(64, 260).dp } }
-    Column(modifier.horizontalScroll(rememberScrollState()).width(IntrinsicSize.Max)) { baris.forEachIndexed { i, b ->
-        Row(Modifier.background(if (i == 0) w.petak else Color.Transparent)) { (0 until kolom).forEach { k -> Text(remember(b, w) { hias(b.getOrElse(k) { "" }, w) }, Modifier.width(lebar[k]).padding(horizontal = 12.dp, vertical = 10.dp), style = MaterialTheme.typography.bodyMedium, fontWeight = if (i == 0) FontWeight.SemiBold else FontWeight.Normal) } }
-        HorizontalDivider(color = w.garis)
+fun Table(rows: List<List<String>>, modifier: Modifier = Modifier) {
+    val w = LocalPaimonColors.current; val columnCount = rows.maxOfOrNull { it.size } ?: 0
+    val columnWidths = remember(rows) { (0 until columnCount).map { k -> (rows.maxOf { it.getOrElse(k) { "" }.length } * 9 + 28).coerceIn(64, 260).dp } }
+    Column(modifier.horizontalScroll(rememberScrollState()).width(IntrinsicSize.Max)) { rows.forEachIndexed { i, b ->
+        Row(Modifier.background(if (i == 0) w.tile else Color.Transparent)) { (0 until columnCount).forEach { k -> Text(remember(b, w) { styled(b.getOrElse(k) { "" }, w) }, Modifier.width(columnWidths[k]).padding(horizontal = 12.dp, vertical = 10.dp), style = MaterialTheme.typography.bodyMedium, fontWeight = if (i == 0) FontWeight.SemiBold else FontWeight.Normal) } }
+        HorizontalDivider(color = w.hairline)
     } }
 }

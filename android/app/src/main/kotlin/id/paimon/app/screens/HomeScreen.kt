@@ -24,38 +24,38 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import id.paimon.app.R
-import id.paimon.app.Tempat
-import id.paimon.app.ui.Kepala
+import id.paimon.app.ChatPlace
+import id.paimon.app.ui.TopBar
 import id.paimon.app.ui.LocalPaimonColors
-import id.paimon.app.ui.Tegel
-import id.paimon.app.ui.Tombol
-import id.paimon.app.ui.TombolIkon
-import id.paimon.core.Berkas
+import id.paimon.app.ui.TilePattern
+import id.paimon.app.ui.AppButton
+import id.paimon.app.ui.AppIconButton
+import id.paimon.core.Upload
 import id.paimon.core.Chat
 
-/** Mulai obrolan baru, di dalam proyek atau tidak. */
-suspend fun mulai(p: Pemandu, proyek: String?, teks: String, berkas: List<Berkas>) {
-    val pusat = p.pusat
-    if (!pusat.rumah.isi.value.siap) pusat.rumah.segarkan()
-    val t = Tempat.dari(Chat(pusat.nouride, proyek ?: pusat.rumah.isi.value.utama).kirim(teks, berkas))
-    p.ganti(Tujuan.obrolan(t)); pusat.rumah.segarkan()
+/** Starts a new chat, inside a project or not. */
+suspend fun startChat(p: Navigator, project: String?, text: String, files: List<Upload>) {
+    val app = p.app
+    if (!app.workspace.contents.value.ready) app.workspace.refresh()
+    val t = ChatPlace.from(Chat(app.nouride, project ?: app.workspace.contents.value.main).send(text, files))
+    p.swap(Destination.chat(t)); app.workspace.refresh()
 }
 
-private val CONTOH = listOf("Bikin kalkulator patungan makan", "Hapus log bulan lalu", "Bantu aku pilih satu")
+private val SUGGESTIONS = listOf("Bikin kalkulator patungan makan", "Hapus log bulan lalu", "Bantu aku pilih satu")
 
 @Composable
-fun HomeScreen(p: Pemandu, proyekAwal: String?) {
-    val isi by p.pusat.rumah.isi.collectAsStateWithLifecycle(); var proyek by rememberSaveable { mutableStateOf(proyekAwal) }; val w = LocalPaimonColors.current
+fun HomeScreen(p: Navigator, initialProject: String?) {
+    val contents by p.app.workspace.contents.collectAsStateWithLifecycle(); var project by rememberSaveable { mutableStateOf(initialProject) }; val w = LocalPaimonColors.current
     Column(Modifier.fillMaxSize()) {
-        Kepala("", { TombolIkon(R.drawable.ic_back, "Kembali") { p.kembali() } })
+        TopBar("", { AppIconButton(R.drawable.ic_back, "Kembali") { p.goBack() } })
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp), Arrangement.spacedBy(12.dp)) {
-            Tegel(proyek ?: "paimon", Modifier.fillMaxWidth().height(112.dp).clip(RoundedCornerShape(24.dp)), 56.dp)
+            TilePattern(project ?: "paimon", Modifier.fillMaxWidth().height(112.dp).clip(RoundedCornerShape(24.dp)), 56.dp)
             Spacer(Modifier.height(4.dp))
             Text("Bismillah, mulai dari mana?", Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineMedium)
-            MessageInput(p, "Tulis apa aja", proyek = isi.proyek.find { it.id == proyek }, daftarProyek = isi.proyek, pilihProyek = { proyek = it }) { teks, berkas -> mulai(p, proyek, teks, berkas) }
-            if (proyekAwal == null) {
-                CONTOH.forEach { c -> Tombol(c) { p.coba { mulai(p, proyek, c, emptyList()) } } }
-                Text("Yang menjawab masih server tiruan di dalam HP ini, belum Nouride.", Modifier.padding(vertical = 8.dp), color = w.redup, style = MaterialTheme.typography.bodySmall)
+            MessageInput(p, "Tulis apa aja", project = contents.projects.find { it.id == project }, projectChoices = contents.projects, onPickProject = { project = it }) { text, files -> startChat(p, project, text, files) }
+            if (initialProject == null) {
+                SUGGESTIONS.forEach { c -> AppButton(c) { p.attempt { startChat(p, project, c, emptyList()) } } }
+                Text("Yang menjawab masih server tiruan di dalam HP ini, belum Nouride.", Modifier.padding(vertical = 8.dp), color = w.muted, style = MaterialTheme.typography.bodySmall)
             }
         }
     }

@@ -21,22 +21,22 @@ import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import id.paimon.app.R
 
-/** Nilainya dari `shared/colors.json`, sama dengan `styles.css` di web. `shared/check.mjs` menjaganya. */
+/** Values come from `shared/colors.json`, the same as `styles.css` on the web. `shared/check.mjs` guards that. */
 @Immutable
-class PaimonColors(private val gelap: Boolean) {
-    private fun warna(terang: Long, malam: Long) = Color(0xFF000000 or (if (gelap) malam else terang))
-    val latar = warna(0xffffff, 0x0c2224)
-    val tinta = warna(0x10282a, 0xe6f0ee)
-    val redup = warna(0x4d6866, 0x9bb5b2)
-    val garis = warna(0xd8e3e1, 0x234447)
-    val petak = warna(0xeaf3f1, 0x15363a)
-    val angkat = warna(0xffffff, 0x12302f)
-    val aksen = warna(0xc02a58, 0xff8fab)
-    val diAksen = warna(0xffffff, 0x33061a)
-    val laci = warna(0x0f3d42, 0x071718)
-    val laciTinta = warna(0xe3f1ef, 0xe3f1ef)
-    val laciRedup = warna(0x9fc1bd, 0x9fc1bd)
-    val laciPilih = warna(0x1d5359, 0x143033)
+class PaimonColors(private val dark: Boolean) {
+    private fun color(day: Long, night: Long) = Color(0xFF000000 or (if (dark) night else day))
+    val backdrop = color(0xffffff, 0x0c2224)
+    val ink = color(0x10282a, 0xe6f0ee)
+    val muted = color(0x4d6866, 0x9bb5b2)
+    val hairline = color(0xd8e3e1, 0x234447)
+    val tile = color(0xeaf3f1, 0x15363a)
+    val raised = color(0xffffff, 0x12302f)
+    val accent = color(0xc02a58, 0xff8fab)
+    val onAccent = color(0xffffff, 0x33061a)
+    val drawer = color(0x0f3d42, 0x071718)
+    val drawerInk = color(0xe3f1ef, 0xe3f1ef)
+    val drawerMuted = color(0x9fc1bd, 0x9fc1bd)
+    val drawerSelected = color(0x1d5359, 0x143033)
 }
 
 val LocalPaimonColors = staticCompositionLocalOf { PaimonColors(false) }
@@ -44,19 +44,19 @@ val LocalPaimonColors = staticCompositionLocalOf { PaimonColors(false) }
 @OptIn(ExperimentalTextApi::class)
 private val Jakarta = FontFamily(listOf(400, 500, 600, 700).map { Font(R.font.jakarta, FontWeight(it), variationSettings = FontVariation.Settings(FontVariation.weight(it))) })
 
-private fun huruf(ukuran: Int, baris: Int, tebal: Int = 400) = TextStyle(fontFamily = Jakarta, fontSize = ukuran.sp, lineHeight = baris.sp, fontWeight = FontWeight(tebal), letterSpacing = if (ukuran >= 24) (-0.02).em else 0.em)
+private fun textStyleOf(sizeSp: Int, lineSp: Int, boldness: Int = 400) = TextStyle(fontFamily = Jakarta, fontSize = sizeSp.sp, lineHeight = lineSp.sp, fontWeight = FontWeight(boldness), letterSpacing = if (sizeSp >= 24) (-0.02).em else 0.em)
 
 @Composable
-fun PaimonTheme(isi: @Composable () -> Unit) {
-    val gelap = isSystemInDarkTheme(); val w = remember(gelap) { PaimonColors(gelap) }
-    val dasar = if (gelap) darkColorScheme() else lightColorScheme()
-    val skema = dasar.copy(
-        primary = w.aksen, onPrimary = w.diAksen, background = w.latar, onBackground = w.tinta, surface = w.latar, onSurface = w.tinta, onSurfaceVariant = w.redup, surfaceVariant = w.petak,
-        surfaceContainer = w.angkat, surfaceContainerHigh = w.angkat, surfaceContainerHighest = w.petak, surfaceContainerLow = w.angkat, secondaryContainer = w.petak, onSecondaryContainer = w.tinta, outline = w.redup, outlineVariant = w.garis, error = w.aksen, onError = w.diAksen,
+fun PaimonTheme(contents: @Composable () -> Unit) {
+    val dark = isSystemInDarkTheme(); val w = remember(dark) { PaimonColors(dark) }
+    val baseline = if (dark) darkColorScheme() else lightColorScheme()
+    val palette = baseline.copy(
+        primary = w.accent, onPrimary = w.onAccent, background = w.backdrop, onBackground = w.ink, surface = w.backdrop, onSurface = w.ink, onSurfaceVariant = w.muted, surfaceVariant = w.tile,
+        surfaceContainer = w.raised, surfaceContainerHigh = w.raised, surfaceContainerHighest = w.tile, surfaceContainerLow = w.raised, secondaryContainer = w.tile, onSecondaryContainer = w.ink, outline = w.muted, outlineVariant = w.hairline, error = w.accent, onError = w.onAccent,
     )
-    val tulisan = Typography(
-        headlineMedium = huruf(28, 34, 700), titleLarge = huruf(20, 26, 700), titleMedium = huruf(17, 24, 600), titleSmall = huruf(15, 20, 600),
-        bodyLarge = huruf(16, 25), bodyMedium = huruf(15, 22), bodySmall = huruf(13, 18), labelLarge = huruf(15, 20, 600), labelMedium = huruf(13, 18, 600), labelSmall = huruf(12, 16, 500),
+    val typeScale = Typography(
+        headlineMedium = textStyleOf(28, 34, 700), titleLarge = textStyleOf(20, 26, 700), titleMedium = textStyleOf(17, 24, 600), titleSmall = textStyleOf(15, 20, 600),
+        bodyLarge = textStyleOf(16, 25), bodyMedium = textStyleOf(15, 22), bodySmall = textStyleOf(13, 18), labelLarge = textStyleOf(15, 20, 600), labelMedium = textStyleOf(13, 18, 600), labelSmall = textStyleOf(12, 16, 500),
     )
-    CompositionLocalProvider(LocalPaimonColors provides w) { MaterialTheme(colorScheme = skema, typography = tulisan, content = isi) }
+    CompositionLocalProvider(LocalPaimonColors provides w) { MaterialTheme(colorScheme = palette, typography = typeScale, content = contents) }
 }
