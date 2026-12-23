@@ -60,7 +60,8 @@ class ScreensTest {
         val folder = InstrumentationRegistry.getArguments().getString("additionalTestOutputDir") ?: return
         File(folder, "$name.png").apply { parentFile?.mkdirs() }.outputStream().use { instrumentation.uiAutomation.takeScreenshot().compress(Bitmap.CompressFormat.PNG, 100, it) }
     }
-    private fun onScreen() = app.onAllNodes(isRoot(), useUnmergedTree = true).fetchSemanticsNodes().flatMap { root -> fun texts(n: SemanticsNode): List<String> = n.config.getOrNull(SemanticsProperties.Text).orEmpty().map { it.text } + n.children.flatMap(::texts); texts(root) }
+    private fun textsIn(n: SemanticsNode): List<String> = n.config.getOrNull(SemanticsProperties.Text).orEmpty().map { it.text } + n.children.flatMap(::textsIn)
+    private fun onScreen() = app.onAllNodes(isRoot(), useUnmergedTree = true).fetchSemanticsNodes().flatMap(::textsIn)
     private fun waitForText(text: String, ms: Long = 20_000) = try { app.waitUntilAtLeastOneExists(hasText(text, substring = true), ms) } catch (e: androidx.compose.ui.test.ComposeTimeoutException) { throw AssertionError("no \"$text\" on screen: ${onScreen()}", e) }
     private fun tapText(text: String) { app.waitUntilAtLeastOneExists(hasText(text, substring = true) and hasClickAction(), 15_000); app.onAllNodes(hasText(text, substring = true) and hasClickAction()).onFirst().performClick() }
     private fun tapIcon(name: String) { app.waitUntilAtLeastOneExists(hasContentDescription(name), 10_000); app.onAllNodes(hasContentDescription(name)).onFirst().performClick() }
