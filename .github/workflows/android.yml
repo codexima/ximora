@@ -69,7 +69,7 @@ jobs:
       - run: ./gradlew :app:connectedDebugAndroidTest
       - name: Result of each test
         if: always()
-        run: find app/build/outputs/androidTest-results -name '*.xml' -exec cat {} + | grep -E '<testcase|<failure|^(java|kotlin|androidx|org.junit)|at id\.paimon' | cut -c1-900 || true
+        run: find app/build/outputs/androidTest-results -name '*.xml' -exec cat {} + | grep -E '<testcase|<failure|^(java|kotlin|androidx|org.junit)|at (id\.paimon|androidx\.compose\.(foundation|material3))' | cut -c1-900 || true
       - name: Contrast on each screen
         if: always()
         run: '"$ANDROID_HOME/platform-tools/adb" logcat -d -v raw -s paimon-screens:I || true'

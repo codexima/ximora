@@ -80,9 +80,10 @@ fun ChatScreen(p: Navigator, t: ChatPlace) {
     val listState = rememberLazyListState(); var following by rememberSaveable { mutableStateOf(true) }; val last = state.exchanges.lastOrNull(); val isRunning = last?.state == TurnState.Running
     // The view follows along while you are at the bottom. Once you scroll up, it stays where you are.
     LaunchedEffect(listState) { snapshotFlow { listState.isScrollInProgress to listState.canScrollForward }.collect { (dragging, canScrollDown) -> if (dragging) following = !canScrollDown else if (!canScrollDown && listState.layoutInfo.totalItemsCount > 1) following = true } }
-    LaunchedEffect(last, state.exchanges.size) { if (following && state.exchanges.isNotEmpty()) listState.scrollToItem(state.exchanges.size) }
+    LaunchedEffect(last, state.exchanges.size) { if (following && state.exchanges.isNotEmpty()) listState.requestScrollToItem(state.exchanges.size) }
     // The keyboard makes the list shorter from below. Without this it would cover the newest lines, such as the approval buttons.
-    LaunchedEffect(listState) { snapshotFlow { listState.layoutInfo.viewportSize.height }.collect { if (following && listState.layoutInfo.totalItemsCount > 1) listState.scrollToItem(listState.layoutInfo.totalItemsCount - 1) } }
+    // It asks for a scroll instead of forcing one, because the height can change in the middle of a layout pass, where forcing one crashes.
+    LaunchedEffect(listState) { snapshotFlow { listState.layoutInfo.viewportSize.height }.collect { if (following && listState.layoutInfo.totalItemsCount > 1) listState.requestScrollToItem(listState.layoutInfo.totalItemsCount - 1) } }
     LaunchedEffect(isRunning) { if (!isRunning && last != null) p.attempt { p.app.workspace.refresh() } }
 
     Column(Modifier.fillMaxSize()) {
