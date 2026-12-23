@@ -10,6 +10,7 @@ Yang di repo ini baru dites ke server tiruan. Belum ada yang tersambung ke VPS.
 
 - `android/`: app Android. `core/` Kotlin murni (masuk, aliran, aturan kejadian, proyek, dan server tiruan), `app/` layarnya dengan Jetpack Compose.
 - `web/`: web dengan Preact, hasilnya file statis.
+- `vps/`: setelan file server dan tunnel buat web-nya, tanpa rahasia.
 - `bersama/`: yang dipakai keduanya. `warna.json` warna, `kasus/` contoh kejadian Nouride dan hasil yang benar, `bingkai/bingkai.html` satu-satunya halaman yang menampung artifact di app.
 
 App ini selalu ditulis PAIMON. Agent utama di Nouride disebut "agent utama", supaya keduanya tidak tertukar.

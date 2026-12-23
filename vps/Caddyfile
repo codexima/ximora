@@ -1,0 +1,27 @@
+{
+	admin off
+	auto_https off
+}
+
+:18260 {
+	bind 127.0.0.1
+
+	@luar not path /paimon /paimon/*
+	respond @luar 404
+
+	redir /paimon /paimon/ 308
+	handle_path /paimon/* {
+		root * /srv/paimon-web/kini
+		encode gzip
+		header {
+			Content-Security-Policy "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob:; connect-src 'self'; frame-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+			X-Content-Type-Options nosniff
+			Referrer-Policy same-origin
+		}
+		@tetap path /assets/*
+		@berubah not path /assets/*
+		header @berubah Cache-Control "no-cache"
+		header @tetap Cache-Control "public, max-age=31536000, immutable"
+		file_server
+	}
+}

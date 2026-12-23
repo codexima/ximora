@@ -31,6 +31,11 @@ class RumahTes {
         assertEquals("rm -r logs/2026-11", i.isi); o.jawab(i.id, Putusan.Sekali); assertEquals("Log bulan November sudah dihapus.", o.layar.first { it.giliran.last().keadaan == Keadaan.Beres }.giliran.last().jawaban)
         assertFailsWith<DitolakNouride> { o.jawab(i.id, Putusan.Tolak) }; j.cancelAndJoin()
     }
+    @Test fun `obrolan yang dibuka waktu izinnya sudah ditunggu tetap menunjukkannya`() = tes { _, n, _ ->
+        val k = Obrolan(n, Tiruan.AGENT).kirim("hapus log lama"); delay(400)
+        val o = Obrolan(n, Tiruan.AGENT, sesiAwal = k.sessionId); val j = launch(Dispatchers.Default) { o.ikuti(k.sessionId, k.chatId, Tiruan.GATEWAY) }
+        assertEquals("rm -r logs/2026-11", o.layar.first { it.giliran.lastOrNull()?.izin != null }.giliran.last().izin!!.isi); j.cancelAndJoin()
+    }
     @Test fun `pilihan jawaban muncul sesudah selesai, baris susulan tidak bikin turn hantu`() = tes { _, n, _ -> val (o, j) = buka(this, n, Tiruan.AGENT, "tolong pilih"); assertEquals(listOf("Yang ringkas", "Yang lengkap"), o.layar.first { it.giliran.lastOrNull()?.pilihan?.isNotEmpty() == true }.giliran.last().pilihan); delay(300); assertEquals(1, o.layar.value.giliran.size); j.cancelAndJoin() }
     @Test fun `lampiran sampai`() = tes { _, n, _ -> val (o, j) = buka(this, n, "korea", "lihat ini", listOf(Berkas("foto.jpg", "image/jpeg", byteArrayOf(1, 2, 3)))); val g = o.layar.first { it.giliran.lastOrNull()?.lampiran?.isNotEmpty() == true }.giliran.last(); assertEquals(listOf("foto.jpg"), g.lampiran); assertTrue(g.jawaban.startsWith("File foto.jpg")); j.cancelAndJoin() }
     @Test fun `dua obrolan jalan bersamaan tidak tercampur`() = tes { _, n, _ ->

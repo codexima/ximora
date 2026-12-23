@@ -28,7 +28,7 @@ jobs:
           printf %s "$KUNCI" | base64 -d > "$RUNNER_TEMP/kunci"
           { echo "PAIMON_KEYSTORE=$RUNNER_TEMP/kunci"; echo "PAIMON_KEYSTORE_PASSWORD=$SANDI"; echo "PAIMON_KEY_ALIAS=$ALIAS"; } >> "$GITHUB_ENV"
       - run: node ../bersama/periksa.mjs
-      - run: ./gradlew :core:test :app:assembleDebug :app:lintDebug --stacktrace
+      - run: ./gradlew :core:test :app:assembleDebug :app:lintDebug --continue
       - run: mv app/build/outputs/apk/debug/app-debug.apk "$RUNNER_TEMP/paimon-0.2.${{ github.run_number }}.apk"
       - uses: actions/upload-artifact@v7
         with: { path: "${{ runner.temp }}/paimon-0.2.${{ github.run_number }}.apk", archive: false, retention-days: 90 }

@@ -48,7 +48,7 @@ class Tiruan(private val jeda: Long = 35, contoh: Boolean = false) : AutoCloseab
     private val saringan = ConcurrentHashMap<Socket, String>()
     private val kejadian = CopyOnWriteArrayList<JsonObject>()
     private val turns = CopyOnWriteArrayList<Turn>()
-    private val kunci = Object()
+    private val kunci = Any()
     @Volatile private var hidup = true
     @Volatile var zaman = "z1"
     /** Berapa permintaan riwayat berikutnya yang dijatuhkan, buat tes. */

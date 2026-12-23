@@ -54,6 +54,7 @@ class Obrolan(private val nouride: Nouride, private val agent: String, private v
                     is Kabar.Sibuk -> sibuk[k.turnId] = k.teks
                     is Kabar.Putus -> _layar.update { it.copy(nyambung = false, pesan = k.sebab) }
                 }
+                ambilIzin()
                 gambar()
             }
         } catch (e: TokenDitolak) { throw e } catch (e: IOException) {
@@ -70,10 +71,11 @@ class Obrolan(private val nouride: Nouride, private val agent: String, private v
         if (id !in hidup && riwayat.any { it.id == id }) return
         val t = hidup.getOrPut(id) { TurnHidup(id) }
         if (!t.ambil(b)) return
-        t.bacaan().tungguIzin?.let { tanya -> if (synchronized(izin) { tanya !in izin }) coba { izinDari(nouride.izin(tanya)).let { synchronized(izin) { izin[tanya] = it } } } }
         // Pilihan jawaban dan lampiran cuma ada di riwayat, jadi turn yang selesai dibaca ulang dari sana.
         if (b.kind == "turn" && t.keadaan != Keadaan.Jalan) { gambar(); for (n in 0..1) { delay(150L * n); coba { riwayat = nouride.riwayat(sesi) }; if (riwayat.any { it.id == id }) { hidup.remove(id); break } } }
     }
+    /** Juga buat obrolan yang dibuka waktu izinnya sudah ditunggu: permintaannya tidak datang lagi lewat aliran. */
+    private suspend fun ambilIzin() { for (t in hidup.values.filter { it.keadaan == Keadaan.Jalan }) t.bacaan().tungguIzin?.let { id -> if (synchronized(izin) { id !in izin }) coba { izinDari(nouride.izin(id)).let { synchronized(izin) { izin[id] = it } } } } }
     /** Gagalnya boleh dilewatkan: yang sudah tergambar tetap benar, cuma kurang lengkap. */
     private suspend fun coba(kerja: suspend () -> Unit) { try { kerja() } catch (e: TokenDitolak) { throw e } catch (_: IOException) {} }
 

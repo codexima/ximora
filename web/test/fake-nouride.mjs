@@ -14,6 +14,8 @@ import { fileURLToPath } from "node:url";
 const PORT = Number(process.env.PORT ?? 4180), here = dirname(fileURLToPath(import.meta.url)), DIST = join(here, "../dist-nouride"), GATE = process.env.GERBANG === "1", LOGIN = `http://127.0.0.1:${PORT + 1}`;
 let epoch = "e1", access = 1, session = 1;
 const sha = (s) => createHash("sha256").update(s).digest("hex"), sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+/** Aturan isi yang dipasang file server di VPS, dibaca dari berkas aslinya supaya yang dites sama dengan yang dipakai. */
+const CSP = /Content-Security-Policy "([^"]+)"/.exec(readFileSync(join(here, "../../vps/Caddyfile"), "utf8"))[1];
 const events = [], watchers = new Set(), turns = [], sessions = [], approvals = new Map(), knowledge = [], shares = [], tickets = new Map(), log = [], seen = [];
 let seq = 100, n = 0;
 const agents = [{ id: "nouva", displayName: "Nouva", headline: "Agent utama" }, { id: "warung", displayName: "Warung Mbok Sri", headline: "Menu dan jualan" }].map((a) => ({ ...a, enabled: true, provider: "ocgo", model: "deepseek-v4-pro", effort: null }));
@@ -71,7 +73,7 @@ http.createServer(async (req, res) => {
     return send(302, "", "text/plain", { location: `${LOGIN}/?balik=${encodeURIComponent(`http://${req.headers.host}${p}`)}` });
   }
   if (p === "/masuk" || p === "/dashboard/login") return send(200, "ok", "text/plain", { "set-cookie": `sesi=${session}; Path=/; HttpOnly; SameSite=Lax` });
-  if (p.startsWith("/paimon")) { const f = join(DIST, p.replace("/paimon", "") === "/" || p === "/paimon" ? "index.html" : p.replace("/paimon", "")); if (!f.startsWith(DIST) || !existsSync(f)) return send(404, "tidak ada", "text/plain"); return send(200, readFileSync(f), { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".css": "text/css", ".woff2": "font/woff2" }[extname(f)] ?? "application/octet-stream"); }
+  if (p.startsWith("/paimon")) { const f = join(DIST, p.replace("/paimon", "") === "/" || p === "/paimon" ? "index.html" : p.replace("/paimon", "")); if (!f.startsWith(DIST) || !existsSync(f)) return send(404, "tidak ada", "text/plain"); return send(200, readFileSync(f), { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".css": "text/css", ".woff2": "font/woff2" }[extname(f)] ?? "application/octet-stream", { "content-security-policy": CSP, "x-content-type-options": "nosniff", "referrer-policy": "same-origin" }); }
   if (p.startsWith("/artifact/")) {
     const [, , ticket, name] = p.split("/"), t = tickets.get(ticket), dest = req.headers["sec-fetch-dest"];
     seen.push({ name, dest, site: req.headers["sec-fetch-site"], cookie: !!req.headers.cookie });

@@ -1,0 +1,26 @@
+tunnel: ID_TUNNEL
+credentials-file: /etc/cloudflared/paimon.json
+
+originRequest:
+  access:
+    required: true
+    teamName: NAMA_TIM
+    audTag:
+      - AUD_TAG
+
+ingress:
+  # File artifact: dijaga tiket Nouride, tidak lewat Access.
+  - hostname: paimon.DOMAINMU
+    path: ^/artifact/[0-9a-f]{64}/([^/\\.][^/\\]*/)*[^/\\.][^/\\]*$
+    service: http://127.0.0.1:18254
+    originRequest:
+      access:
+        required: false
+  # Web PAIMON: file statis dari Caddy.
+  - hostname: paimon.DOMAINMU
+    path: ^/paimon(/|$)
+    service: http://127.0.0.1:18260
+  # Sisanya Nouride.
+  - hostname: paimon.DOMAINMU
+    service: http://127.0.0.1:18254
+  - service: http_status:404
