@@ -2,37 +2,37 @@
 
 Personal Assistant with Intelligent Memory and Orchestrated Networks
 
-Muka pribadi buat [Nouride](https://github.com/nouverse/nouride) di VPS sendiri: obrolan, proyek, dan artifacts, dalam app Android native dan web yang ringan. Nouride tidak diubah.
+A personal front end for a self-hosted [Nouride](https://github.com/nouverse/nouride): chats, projects and artifacts, in a native Android app and a lightweight web client. Nouride itself is not modified.
 
-Yang di repo ini baru dites ke server tiruan. Belum ada yang tersambung ke VPS.
+Everything here has only been tested against a fake server. Nothing is connected to a VPS yet.
 
-## Isinya
+## What's inside
 
-- `android/`: app Android. `core/` Kotlin murni (masuk, aliran, aturan kejadian, proyek, dan server tiruan), `app/` layarnya dengan Jetpack Compose.
-- `web/`: web dengan Preact, hasilnya file statis.
-- `vps/`: setelan file server dan tunnel buat web-nya, tanpa rahasia.
-- `bersama/`: yang dipakai keduanya. `warna.json` warna, `kasus/` contoh kejadian Nouride dan hasil yang benar, `bingkai/bingkai.html` satu-satunya halaman yang menampung artifact di app.
+- `android/`: the Android app. `core/` is plain Kotlin (sign-in, event stream, event reducer, projects and the fake server), `app/` holds the Jetpack Compose screens.
+- `web/`: the web client, built with Preact into static files.
+- `vps/`: file server and tunnel settings for the web client, without secrets.
+- `shared/`: what both clients use. `colors.json` is the palette, `cases/` holds sample Nouride events with their expected results, and `frame/frame.html` is the only page that hosts artifacts inside the app.
 
-App ini selalu ditulis PAIMON. Agent utama di Nouride disebut "agent utama", supaya keduanya tidak tertukar.
+The interface is in Indonesian. The app is always written as PAIMON, and Nouride's main agent is shown as "agent utama", so the two don't get mixed up.
 
-## Memasang app di HP
+## Installing the app on a phone
 
-Buka tab **Actions**, pilih jalan **Android** terbaru yang hijau, lalu unduh `paimon-….apk` di bagian Artifacts. Android bakal minta izin memasang app dari browser.
+Open the **Actions** tab, pick the latest green **Android** run, and download `paimon-….apk` under Artifacts. Android will ask for permission to install apps from the browser.
 
-Tanpa kunci tetap, tiap rakitan ditandatangani kunci debug baru, jadi versi lama harus dihapus dulu sebelum memasang yang baru. Supaya bisa ditimpa, isi secret repo `PAIMON_KEYSTORE_B64`, `PAIMON_KEYSTORE_PASSWORD`, dan `PAIMON_KEY_ALIAS`. Kunci dan token tidak pernah masuk repo.
+Without a fixed key, every build is signed with a new debug key, so the old version has to be uninstalled first. To allow updates in place, set the repository secrets `PAIMON_KEYSTORE_B64`, `PAIMON_KEYSTORE_PASSWORD` and `PAIMON_KEY_ALIAS`. Keys and tokens never go into the repository.
 
-"Serambi Coba" punya id lain, jadi tidak tertimpa. Hapus sendiri kalau sudah tidak dipakai.
+The earlier trial app, "Serambi Coba", has a different application id, so it stays installed next to PAIMON. Remove it by hand when you no longer need it.
 
-## Mengembangkan
+## Development
 
 ```bash
-cd android && ./gradlew :core:test :app:assembleDebug   # butuh JDK 21 dan Android SDK
+cd android && ./gradlew :core:test :app:assembleDebug   # needs JDK 21 and the Android SDK
 cd web && npm ci && npm test && npm run build:nouride
-node bersama/periksa.mjs                                # warna web dan app sama
+node shared/check.mjs                                   # web and app use the same colors
 ```
 
-Tes layar di emulator (`LayarTes.kt`) jalan kalau pesan commit memuat `[layar]`, atau dari tombol **Run workflow**. Repo privat punya jatah menit Actions, jadi tidak dijalankan tiap commit.
+The emulator tests (`ScreensTest.kt`) run when a commit message contains `[screens]`, or from the **Run workflow** button. Private repositories have a monthly quota of Actions minutes, so they don't run on every commit.
 
-## Lisensi pihak lain
+## Third-party licenses
 
-Plus Jakarta Sans (OFL, lihat `android/lisensi/`), ikon Lucide (ISC), Preact dan marked (MIT), DOMPurify (MPL-2.0/Apache-2.0), OkHttp, Kotlin, dan AndroidX (Apache-2.0). Tidak ada kode Nouride yang disalin ke sini. Nama dan lambangnya tidak berhubungan dengan tokoh game mana pun.
+Plus Jakarta Sans (OFL, see `android/licenses/`), Lucide icons (ISC), Preact and marked (MIT), DOMPurify (MPL-2.0/Apache-2.0), OkHttp, Kotlin and AndroidX (Apache-2.0). No Nouride code is copied here. The name and mark are not related to any game character.
