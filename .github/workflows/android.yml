@@ -55,6 +55,8 @@ jobs:
           GAMBAR="system-images;android-36;google_apis;x86_64"
           yes 2>/dev/null | sdkmanager --install "$GAMBAR" emulator platform-tools > /dev/null
           echo no | avdmanager create avd -n paimon -k "$GAMBAR" -d pixel_7
+          # Bawaannya minta 7 GB, lebih besar dari sisa disk mesin gratisan.
+          sed -i '/^disk.dataPartition.size/d' "$ANDROID_AVD_HOME/paimon.avd/config.ini"; echo 'disk.dataPartition.size=3G' >> "$ANDROID_AVD_HOME/paimon.avd/config.ini"
           nohup emulator -avd paimon -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none > "$RUNNER_TEMP/emulator.log" 2>&1 &
           for i in $(seq 1 120); do
             [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ] && break
