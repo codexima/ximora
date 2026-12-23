@@ -43,6 +43,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -121,7 +122,7 @@ private fun Langkah(g: Giliran) {
     val w = LocalWarna.current; val gaya = MaterialTheme.typography; var buka by rememberSaveable(g.id) { mutableStateOf(false) }; val s = g.langkah.last(); val ukuran = g.sibuk?.substringAfter("· ")
     val ringkas = when { g.keadaan == Keadaan.Jalan && ukuran != null -> "${s.teks}, $ukuran"; g.keadaan == Keadaan.Jalan -> s.teks; else -> "${g.langkah.size} langkah" + if (g.langkah.any { it.keadaan == Keadaan.Gagal }) ", ada yang gagal" else "" }
     Column {
-        Row(Modifier.clip(RoundedCornerShape(12.dp)).clickable(role = Role.Button, onClickLabel = if (buka) "Tutup rincian" else "Lihat rincian") { buka = !buka }.heightIn(min = 48.dp).padding(end = 8.dp), Arrangement.spacedBy(6.dp), Alignment.CenterVertically) { Text(ringkas, Modifier.weight(1f, false), color = w.redup, style = gaya.bodyMedium, maxLines = 2); Ikon(if (buka) R.drawable.ik_turun else R.drawable.ik_maju, warna = w.redup, ukuran = 16.dp) }
+        Row(Modifier.clip(RoundedCornerShape(12.dp)).clickable(role = Role.Button, onClickLabel = if (buka) "Tutup rincian" else "Lihat rincian") { buka = !buka }.heightIn(min = 48.dp).padding(end = 8.dp), Arrangement.spacedBy(6.dp), Alignment.CenterVertically) { Text(ringkas, Modifier.weight(1f, false), color = w.redup, style = gaya.bodyMedium, maxLines = 2, overflow = TextOverflow.Ellipsis); Ikon(if (buka) R.drawable.ik_turun else R.drawable.ik_maju, warna = w.redup, ukuran = 16.dp) }
         if (buka) Column(Modifier.clip(RoundedCornerShape(14.dp)).background(w.petak).fillMaxWidth().padding(14.dp), Arrangement.spacedBy(10.dp)) { g.langkah.forEach { l -> Column { Text(l.teks + when (l.keadaan) { Keadaan.Gagal -> ", gagal"; Keadaan.Jalan -> ", lagi jalan"; else -> "" }, color = if (l.keadaan == Keadaan.Gagal) w.aksen else w.tinta, style = gaya.bodyMedium); l.rinci?.let { Text(it, color = w.redup, style = gaya.bodySmall) } } } }
     }
 }

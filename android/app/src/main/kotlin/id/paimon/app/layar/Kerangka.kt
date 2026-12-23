@@ -141,7 +141,7 @@ private fun DaftarObrolan(p: Pemandu) {
             Tombol("Obrolan baru", Modifier.fillMaxWidth(), utama = true, ikon = R.drawable.ik_tulis) { p.ke(Tujuan.beranda()) }
             Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(w.petak).heightIn(min = 48.dp).padding(start = 16.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
                 Ikon(R.drawable.ik_cari, warna = w.redup, ukuran = 18.dp)
-                BasicTextField(cari, { cari = it }, Modifier.weight(1f).testTag("cari").semantics { contentDescription = "Cari obrolan" }, singleLine = true, textStyle = gaya.bodyLarge.copy(color = w.tinta), cursorBrush = SolidColor(w.aksen), decorationBox = { d -> Box { if (cari.isEmpty()) Text("Cari obrolan", color = w.redup, style = gaya.bodyLarge); d() } })
+                BasicTextField(cari, { cari = it }, Modifier.weight(1f).heightIn(min = 48.dp).testTag("cari").semantics { contentDescription = "Cari obrolan" }, singleLine = true, textStyle = gaya.bodyLarge.copy(color = w.tinta), cursorBrush = SolidColor(w.aksen), decorationBox = { d -> Box(contentAlignment = Alignment.CenterStart) { if (cari.isEmpty()) Text("Cari obrolan", color = w.redup, style = gaya.bodyLarge); d() } })
                 if (cari.isNotEmpty()) TombolIkon(R.drawable.ik_tutup, "Kosongkan pencarian") { cari = "" }
             }
         }

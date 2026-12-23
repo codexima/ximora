@@ -29,6 +29,7 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -86,7 +87,7 @@ private fun MintaUbah(p: Pemandu, dari: Tempat, h: HalamanArtifact, berubah: () 
     LaunchedEffect(jalan) { if (jalan) ditunggu = true else if (ditunggu) { ditunggu = false; if (akhir?.artifact?.any { it.id == h.id } == true) berubah() } }
     Column(Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
         val baris = when { akhir?.izin != null && akhir.izin?.putusan == null && jalan -> "Nunggu izinmu di obrolan"; jalan -> akhir?.langkah?.lastOrNull()?.teks ?: "Lagi mikir…"; else -> null }
-        baris?.let { Text(it, Modifier.padding(horizontal = 12.dp, vertical = 6.dp).semantics { liveRegion = LiveRegionMode.Polite }, color = LocalWarna.current.redup, style = MaterialTheme.typography.bodySmall, maxLines = 1) }
+        baris?.let { Text(it, Modifier.padding(horizontal = 12.dp, vertical = 6.dp).semantics { liveRegion = LiveRegionMode.Polite }, color = LocalWarna.current.redup, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis) }
         KotakPesan(p, "Minta ubah halaman ini", jalan = jalan, henti = { p.coba { o.hentikan() } }) { teks, berkas -> o.kirim("$teks\n\n(${h.path})", berkas) }
     }
 }
