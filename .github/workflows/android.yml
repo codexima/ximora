@@ -64,6 +64,8 @@ jobs:
             sleep 5
           done
           for s in window_animation_scale transition_animation_scale animator_duration_scale; do adb shell settings put global $s 0; done
+          # A slow machine can make the system itself look stuck. Its dialog would cover the app in every screenshot.
+          adb shell settings put global hide_error_dialogs 1
       - run: ./gradlew :app:connectedDebugAndroidTest
       - name: Result of each test
         if: always()

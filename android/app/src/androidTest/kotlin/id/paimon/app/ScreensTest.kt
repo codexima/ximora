@@ -2,6 +2,7 @@ package id.paimon.app
 
 import android.graphics.Bitmap
 import android.util.Log
+import android.view.accessibility.AccessibilityNodeInfo
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsNode
@@ -65,7 +66,19 @@ class ScreensTest(private val theme: String) {
     }
     private fun shellCommand(p: String) = instrumentation.uiAutomation.executeShellCommand(p).use { java.io.FileInputStream(it.fileDescriptor).readBytes() }
 
-    private fun screenshot(): Bitmap = instrumentation.uiAutomation.takeScreenshot().copy(Bitmap.Config.ARGB_8888, false)
+    /** What is in front, as package and texts. A slow emulator may show "System UI isn't responding" and dim the app behind it; that one is closed here. */
+    private fun frontWindow(): String {
+        fun all(n: AccessibilityNodeInfo): List<AccessibilityNodeInfo> = listOf(n) + (0 until n.childCount).mapNotNull(n::getChild).flatMap(::all)
+        val nodes = instrumentation.uiAutomation.rootInActiveWindow?.let(::all) ?: return "no active window"; val owner = "${nodes[0].packageName}"
+        if (owner == "id.paimon.app") return owner
+        nodes.firstOrNull { it.viewIdResourceName in setOf("android:id/aerr_wait", "android:id/aerr_close") }?.let { it.performAction(AccessibilityNodeInfo.ACTION_CLICK); Thread.sleep(1500) }
+        return "$owner: ${nodes.mapNotNull { it.text }.joinToString(" / ").take(200)}"
+    }
+    private fun screenshot(): Bitmap {
+        var front = frontWindow(); var tries = 1; while (front != "id.paimon.app" && tries++ < 5) { Log.i("paimon-screens", "$theme: in front of the app: $front"); Thread.sleep(700); front = frontWindow() }
+        lastFront = front; return instrumentation.uiAutomation.takeScreenshot().copy(Bitmap.Config.ARGB_8888, false)
+    }
+    private var lastFront = ""
     private fun Bitmap.region(r: Rect): IntArray? {
         val left = r.left.toInt().coerceIn(0, width); val top = r.top.toInt().coerceIn(0, height); val w = r.right.toInt().coerceAtMost(width) - left; val h = r.bottom.toInt().coerceAtMost(height) - top
         return if (w < 4 || h < 4) null else IntArray(w * h).also { getPixels(it, 0, w, left, top, w, h) }
@@ -98,7 +111,7 @@ class ScreensTest(private val theme: String) {
         var picture = screenshot(); var issues = unreadable(name, picture); var tries = 1
         while (issues.isNotEmpty() && tries++ < 3) { Thread.sleep(1000); app.waitForIdle(); picture = screenshot(); issues = unreadable(name, picture) }
         InstrumentationRegistry.getArguments().getString("additionalTestOutputDir")?.let { folder -> File(folder, "$theme-$name.png").apply { parentFile?.mkdirs() }.outputStream().use { picture.compress(Bitmap.CompressFormat.PNG, 100, it) } }
-        assertTrue("$theme $name: ${issues.joinToString("; ")}", issues.isEmpty())
+        assertTrue("$theme $name, in front: $lastFront: ${issues.joinToString("; ")}", issues.isEmpty())
     }
     /** The page inside the WebView follows the phone's theme too, and its text can be read. */
     private fun checkArtifactPage() {
@@ -117,7 +130,7 @@ class ScreensTest(private val theme: String) {
 
     @Test fun themeFollowsThePhone() {
         waitForText("Beda RAM dan swap"); val picture = screenshot(); val backdrop = luminance(backgroundOf(picture.region(Rect(0f, 0f, picture.width.toFloat(), picture.height.toFloat()))!!))
-        assertTrue("$theme: background luminance $backdrop", (backdrop < .2) == (theme == "dark"))
+        assertTrue("$theme: background luminance $backdrop, in front: $lastFront", (backdrop < .2) == (theme == "dark"))
     }
     @Test fun chatArtifactAndApproval() {
         waitForText("Beda RAM dan swap"); capture("01-chats"); tapText("Obrolan baru"); waitForText("Bismillah"); capture("02-new-chat")
