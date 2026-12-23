@@ -46,6 +46,8 @@ import id.paimon.core.ArtifactPage
 import id.paimon.core.TurnState
 import id.paimon.core.parseCsv
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 /** A full-screen artifact. Messages sent from here go to the chat it came from, and the new result shows up right here. */
 @Composable
@@ -59,12 +61,13 @@ fun ArtifactScreen(p: Navigator, h: ArtifactPage, title: String, from: ChatPlace
         try {
             if (typeScale) { text = nouride.text(h).text; notice = null } else {
                 val channel = ArtifactFrame.newChannel(); val src = nouride.openArtifact(h, channel)
-                web = ArtifactFrame(c, nouride.baseUrl) { kind, contents -> android.os.Handler(android.os.Looper.getMainLooper()).post { when (kind) {
+                // A WebView may only be made on the main thread.
+                web = withContext(Dispatchers.Main) { ArtifactFrame(c, nouride.baseUrl) { kind, contents -> android.os.Handler(android.os.Looper.getMainLooper()).post { when (kind) {
                     "loaded" -> notice = null
                     "failed" -> { web = null; notice = "Halamannya nggak terbuka ($contents). Coba muat ulang." }
                     "crashed" -> { web = null; notice = "Halamannya berhenti sendiri. Coba muat ulang." }
                     "link" -> link = contents
-                } } }.also { it.show(src, channel, title) }
+                } } }.also { it.show(src, channel, title) } }
             }
         } catch (e: CancellationException) { throw e } catch (e: Exception) { notice = "Halamannya gagal dibuka. ${e.message.orEmpty()}" }
     }

@@ -135,7 +135,7 @@ class ScreensTest(private val theme: String) {
     @Test fun chatArtifactAndApproval() {
         waitForText("Beda RAM dan swap"); capture("01-chats"); tapText("Obrolan baru"); waitForText("Bismillah"); capture("02-new-chat")
         sendMessage("tolong bikin kalkulator"); waitForText("Kalkulator patungannya jadi"); capture("03-chat"); tapText("langkah"); capture("03-steps")
-        tapText("Patungan"); Thread.sleep(3000); capture("04-artifact"); checkArtifactPage(); tapIcon("Kembali"); waitForText("Kalkulator patungannya jadi")
+        tapText("Patungan"); app.waitUntilDoesNotExist(hasText("halamannya", substring = true, ignoreCase = true), 30_000); Thread.sleep(3000); capture("04-artifact"); checkArtifactPage(); tapIcon("Kembali"); waitForText("Kalkulator patungannya jadi")
         sendMessage("hapus log lama"); waitForText("rm -r logs/2026-11"); capture("05-approval"); tapText("Sekali ini"); waitForText("sudah dihapus"); capture("06-approval-answered")
         tapIcon("Kembali"); waitForText("Beda RAM dan swap"); app.onNodeWithTag("search").performTextInput("swap"); app.waitUntilDoesNotExist(hasText("Kosakata minggu pertama"), 10_000); capture("07-search")
     }

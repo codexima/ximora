@@ -38,6 +38,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -89,7 +90,7 @@ fun ProjectScreen(p: Navigator, id: String) {
             if (artworks.isNotEmpty()) Section("Artifacts") { artworks.forEach { GalleryCard(p, it, null) } }
             Section("Instruksi", { if (draft == null && contents != null) AppButton("Ubah") { draft = contents!!.instructions } }) {
                 val u = draft
-                if (u != null) { OutlinedTextField(u, { draft = it }, Modifier.fillMaxWidth().testTag("edit-instructions"), minLines = 5, shape = RoundedCornerShape(16.dp)); Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { AppButton("Simpan", main = true) { p.attempt { p.app.workspace.saveInstructions(id, u, contents!!.instructions); contents = contents!!.copy(instructions = u); draft = null } }; AppButton("Batal") { draft = null } } }
+                if (u != null) { OutlinedTextField(u, { draft = it }, Modifier.fillMaxWidth().testTag("edit-instructions").semantics { contentDescription = "Instruksi" }, minLines = 5, shape = RoundedCornerShape(16.dp)); Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { AppButton("Simpan", main = true) { p.attempt { p.app.workspace.saveInstructions(id, u, contents!!.instructions); contents = contents!!.copy(instructions = u); draft = null } }; AppButton("Batal") { draft = null } } }
                 else contents?.let { if (it.instructions.isBlank()) Text("Belum ada instruksi.", color = w.muted, style = type.bodyMedium) else RichText(it.instructions) } ?: Text("Lagi diambil…", color = w.muted)
             }
             Section("File", { AppButton(if (busy) "Lagi diunggah" else "Tambah", isActive = !busy, icon = R.drawable.ic_attach) { picker.launch(arrayOf("*/*")) } }) {
