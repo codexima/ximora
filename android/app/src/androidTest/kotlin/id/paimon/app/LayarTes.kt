@@ -43,9 +43,14 @@ class LayarTes {
             if (klik && terlihat && maxOf(s.height, n.size.height.toFloat()) < 47.5 * rapat) keluhan += "pendek ${(s.height / rapat).toInt()}dp: $label"
             if (klik && terlihat && label == null) keluhan += "tombol tanpa label"
             val tata = mutableListOf<TextLayoutResult>(); n.config.getOrNull(SemanticsActions.GetTextLayoutResult)?.action?.invoke(tata)
-            tata.firstOrNull()?.let { t -> if (terlihat && t.hasVisualOverflow && (0 until t.lineCount).none(t::isLineEllipsized) && n.config.getOrNull(SemanticsActions.SetText) == null) keluhan += "terpotong: $label" }
+            tata.firstOrNull()?.let { t -> if (terlihat && terpotong(t) && n.config.getOrNull(SemanticsActions.SetText) == null) keluhan += "terpotong: $label" }
         } }
         assertTrue("$nama: ${keluhan.distinct().joinToString("; ")}", keluhan.isEmpty())
+    }
+    /** `hasVisualOverflow` ikut menyala karena pembulatan piksel, jadi diukur sendiri: ada huruf yang keluar dari kotaknya, atau baris yang tidak kebagian tempat. */
+    private fun terpotong(t: TextLayoutResult): Boolean {
+        val akhir = t.lineCount - 1; if (akhir < 0 || (0..akhir).any(t::isLineEllipsized)) return false
+        return t.getLineBottom(akhir) > t.size.height + 2 || (0..akhir).any { t.getLineRight(it) > t.size.width + 2 } || t.getLineEnd(akhir) < t.layoutInput.text.length
     }
     private fun perintah(p: String) = alat.uiAutomation.executeShellCommand(p).use { java.io.FileInputStream(it.fileDescriptor).readBytes() }
     @After fun pulihkan() { perintah("settings put system font_scale 1.0"); perintah("cmd uimode night no") }
