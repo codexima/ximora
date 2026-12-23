@@ -81,6 +81,8 @@ fun ChatScreen(p: Navigator, t: ChatPlace) {
     // The view follows along while you are at the bottom. Once you scroll up, it stays where you are.
     LaunchedEffect(listState) { snapshotFlow { listState.isScrollInProgress to listState.canScrollForward }.collect { (dragging, canScrollDown) -> if (dragging) following = !canScrollDown else if (!canScrollDown && listState.layoutInfo.totalItemsCount > 1) following = true } }
     LaunchedEffect(last, state.exchanges.size) { if (following && state.exchanges.isNotEmpty()) listState.scrollToItem(state.exchanges.size) }
+    // The keyboard makes the list shorter from below. Without this it would cover the newest lines, such as the approval buttons.
+    LaunchedEffect(listState) { snapshotFlow { listState.layoutInfo.viewportSize.height }.collect { if (following && listState.layoutInfo.totalItemsCount > 1) listState.scrollToItem(listState.layoutInfo.totalItemsCount - 1) } }
     LaunchedEffect(isRunning) { if (!isRunning && last != null) p.attempt { p.app.workspace.refresh() } }
 
     Column(Modifier.fillMaxSize()) {

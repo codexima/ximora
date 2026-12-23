@@ -130,6 +130,11 @@ class ScreensTest(private val theme: String) {
     private fun textsIn(n: SemanticsNode): List<String> = n.config.getOrNull(SemanticsProperties.Text).orEmpty().map { it.text } + n.children.flatMap(::textsIn)
     private fun onScreen() = app.onAllNodes(isRoot(), useUnmergedTree = true).fetchSemanticsNodes().flatMap(::textsIn)
     private fun waitForText(text: String, ms: Long = 20_000) = try { app.waitUntilAtLeastOneExists(hasText(text, substring = true), ms) } catch (e: androidx.compose.ui.test.ComposeTimeoutException) { throw AssertionError("no \"$text\" on screen: ${onScreen()}", e) }
+    /** The newest thing has to be fully on screen without scrolling, also with the keyboard open. */
+    private fun waitUntilWhole(text: String) {
+        var seen = ""; try { app.waitUntil(10_000) { app.onAllNodes(hasText(text) and hasClickAction()).fetchSemanticsNodes().firstOrNull()?.let { n -> val list = app.onNodeWithTag("chat-body").fetchSemanticsNode().boundsInRoot; seen = "visible ${n.boundsInRoot}, size ${n.size}, list $list"; n.boundsInRoot.height >= n.size.height - 1 } == true } }
+        catch (e: androidx.compose.ui.test.ComposeTimeoutException) { throw AssertionError("\"$text\" is partly hidden: $seen", e) }
+    }
     private fun tapText(text: String) { app.waitUntilAtLeastOneExists(hasText(text, substring = true) and hasClickAction(), 15_000); app.onAllNodes(hasText(text, substring = true) and hasClickAction()).onFirst().performClick() }
     private fun tapIcon(name: String) { app.waitUntilAtLeastOneExists(hasContentDescription(name), 10_000); app.onAllNodes(hasContentDescription(name)).onFirst().performClick() }
     private fun sendMessage(text: String) { app.onNodeWithTag("message-input").performTextInput(text); tapIcon("Kirim") }
@@ -143,7 +148,7 @@ class ScreensTest(private val theme: String) {
         waitForText("Beda RAM dan swap"); capture("01-chats"); tapText("Obrolan baru"); waitForText("Bismillah"); capture("02-new-chat")
         sendMessage("tolong bikin kalkulator"); waitForText("Kalkulator patungannya jadi"); capture("03-chat"); tapText("langkah"); capture("03-steps")
         tapText("Patungan"); app.waitUntilDoesNotExist(hasText("halamannya", substring = true, ignoreCase = true), 30_000); Thread.sleep(3000); capture("04-artifact"); checkArtifactPage(); tapIcon("Kembali"); waitForText("Kalkulator patungannya jadi")
-        sendMessage("hapus log lama"); waitForText("rm -r logs/2026-11"); capture("05-approval"); tapText("Sekali ini"); waitForText("sudah dihapus"); capture("06-approval-answered")
+        sendMessage("hapus log lama"); waitForText("rm -r logs/2026-11"); waitUntilWhole("Sekali ini"); capture("05-approval"); tapText("Sekali ini"); waitForText("sudah dihapus"); capture("06-approval-answered")
         tapIcon("Kembali"); waitForText("Beda RAM dan swap"); app.onNodeWithTag("search").performTextInput("swap"); app.waitUntilDoesNotExist(hasText("Kosakata minggu pertama"), 10_000); capture("07-search")
     }
     @Test fun menusAndDialogs() {
