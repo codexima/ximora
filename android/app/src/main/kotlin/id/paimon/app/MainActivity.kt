@@ -1,5 +1,6 @@
 package id.paimon.app
 
+import android.content.Context
 import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -30,6 +31,7 @@ import id.paimon.app.ui.PaimonTheme
 import id.paimon.app.ui.AppButton
 
 class MainActivity : ComponentActivity() {
+    override fun attachBaseContext(base: Context) { super.attachBaseContext(base); ThemeChoice.read(base).overrideConfiguration()?.let(::applyOverrideConfiguration) }
     override fun onCreate(b: Bundle?) {
         super.onCreate(b); enableEdgeToEdge()
         val app = application as PaimonApplication

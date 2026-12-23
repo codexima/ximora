@@ -1,5 +1,7 @@
 package id.paimon.app
 
+import android.app.UiModeManager
+import android.content.Context
 import android.graphics.Bitmap
 import android.util.Log
 import android.view.View
@@ -41,8 +43,12 @@ class ScreensTest(private val theme: String) {
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
     /** Runs before the activity starts, so the app opens in the theme under test. */
     @get:Rule(order = 0) val device = object : ExternalResource() {
-        override fun before() { shellCommand("cmd uimode night ${if (theme == "dark") "yes" else "no"}") }
-        override fun after() { shellCommand("settings put system font_scale 1.0"); shellCommand("cmd uimode night no") }
+        override fun before() { forgetThemeChoice(); shellCommand("cmd uimode night ${if (theme == "dark") "yes" else "no"}") }
+        override fun after() { forgetThemeChoice(); shellCommand("settings put system font_scale 1.0"); shellCommand("cmd uimode night no") }
+    }
+    private fun forgetThemeChoice() {
+        val c = instrumentation.targetContext; c.getSharedPreferences("appearance", Context.MODE_PRIVATE).edit().clear().commit()
+        c.getSystemService(UiModeManager::class.java).setApplicationNightMode(UiModeManager.MODE_NIGHT_AUTO)
     }
     @get:Rule(order = 1) val app = createAndroidComposeRule<MainActivity>()
 
@@ -121,11 +127,11 @@ class ScreensTest(private val theme: String) {
         var size = "no WebView"; app.runOnUiThread { find(app.activity.window.decorView)?.let { size = "WebView ${it.width}x${it.height}, page height ${it.contentHeight}, shown ${it.isShown}" } }; return size
     }
     /** The page inside the WebView follows the phone's theme too, and its text can be read. */
-    private fun checkArtifactPage() {
+    private fun checkArtifactPage(dark: Boolean = theme == "dark") {
         val picture = screenshot(); val pixels = picture.region(app.onNodeWithTag("artifact").fetchSemanticsNode().onScreenBounds())!!
         val backdrop = luminance(backgroundOf(pixels)); val ratio = drawnContrast(pixels, .005)
         Log.i("paimon-screens", "%s artifact page: background %.2f, contrast %.1f".format(theme, backdrop, ratio))
-        assertTrue("$theme artifact page: background $backdrop, contrast $ratio, ${webViewSize()}", (backdrop < .2) == (theme == "dark") && ratio >= 4.5)
+        assertTrue("$theme artifact page: background $backdrop, contrast $ratio, ${webViewSize()}", (backdrop < .2) == dark && ratio >= 4.5)
     }
     private fun textsIn(n: SemanticsNode): List<String> = n.config.getOrNull(SemanticsProperties.Text).orEmpty().map { it.text } + n.children.flatMap(::textsIn)
     private fun onScreen() = app.onAllNodes(isRoot(), useUnmergedTree = true).fetchSemanticsNodes().flatMap(::textsIn)
@@ -140,9 +146,17 @@ class ScreensTest(private val theme: String) {
     private fun sendMessage(text: String) { app.onNodeWithTag("message-input").performTextInput(text); tapIcon("Kirim") }
     private fun tab(name: String) { app.waitUntilAtLeastOneExists(hasText(name) and isSelectable(), 10_000); app.onNode(hasText(name) and isSelectable()).performClick() }
 
-    @Test fun themeFollowsThePhone() {
-        waitForText("Beda RAM dan swap"); val picture = screenshot(); val backdrop = luminance(backgroundOf(picture.region(Rect(0f, 0f, picture.width.toFloat(), picture.height.toFloat()))!!))
-        assertTrue("$theme: background luminance $backdrop, in front: $lastFront", (backdrop < .2) == (theme == "dark"))
+    private fun isDark(): Boolean { val picture = screenshot(); return luminance(backgroundOf(picture.region(Rect(0f, 0f, picture.width.toFloat(), picture.height.toFloat()))!!)) < .2 }
+    private fun waitForDark(dark: Boolean, step: String) { var tries = 0; while (isDark() != dark && tries++ < 10) Thread.sleep(700); assertTrue("$theme, $step: dark should be $dark, in front: $lastFront", isDark() == dark) }
+    @Test fun themeFollowsThePhone() { waitForText("Beda RAM dan swap"); waitForDark(theme == "dark", "at start") }
+    /** Picks the opposite of the phone's theme, then goes back to following the phone. */
+    @Test fun themeButton() {
+        val dark = theme == "dark"; waitForText("Beda RAM dan swap"); tapIcon("Mode tampilan"); waitForText("Ikut HP"); capture("16-theme-menu")
+        tapText(if (dark) "Terang" else "Gelap"); waitForDark(!dark, "after choosing"); waitForText("Beda RAM dan swap"); capture("16-other-theme")
+        tab("Artifacts"); waitForText("Menu warung"); capture("16-other-theme-gallery"); tapText("Menu warung"); app.waitUntilDoesNotExist(hasText("halamannya", substring = true, ignoreCase = true), 30_000); Thread.sleep(3000); checkArtifactPage(!dark)
+        val saved = File(instrumentation.targetContext.dataDir, "shared_prefs/appearance.xml").readText(); assertTrue("on disk: $saved", (if (dark) "Light" else "Dark") in saved)
+        app.activityRule.scenario.recreate(); waitForDark(!dark, "after the screen is rebuilt"); tapIcon("Kembali"); tab("Obrolan"); waitForText("Beda RAM dan swap")
+        tapIcon("Mode tampilan"); waitForText("Ikut HP"); tapText("Ikut HP"); waitForDark(dark, "after following the phone again")
     }
     @Test fun chatArtifactAndApproval() {
         waitForText("Beda RAM dan swap"); capture("01-chats"); tapText("Obrolan baru"); waitForText("Bismillah"); capture("02-new-chat")

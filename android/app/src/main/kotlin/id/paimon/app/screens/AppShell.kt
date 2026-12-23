@@ -136,7 +136,7 @@ private fun ChatList(p: Navigator) {
     // Nouride searches titles and first questions; while waiting, what is already here is filtered locally.
     LaunchedEffect(search) { found = null; if (search.isBlank()) return@LaunchedEffect; delay(300); try { found = p.app.workspace.search(search) } catch (e: CancellationException) { throw e } catch (e: Exception) { p.notify(e.message ?: "Pencariannya gagal.") } }
     Column(Modifier.fillMaxSize()) {
-        Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp, top = 6.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) { AppMark(); Text("PAIMON", Modifier.weight(1f).semantics { heading() }, style = type.titleLarge); AppIconButton(R.drawable.ic_connection, "Sambungan") { p.goTo(Destination("connection")) } }
+        Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp, top = 6.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) { AppMark(); Text("PAIMON", Modifier.weight(1f).semantics { heading() }, style = type.titleLarge); Row { ThemeButton(); AppIconButton(R.drawable.ic_connection, "Sambungan") { p.goTo(Destination("connection")) } } }
         Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), Arrangement.spacedBy(10.dp)) {
             AppButton("Obrolan baru", Modifier.fillMaxWidth(), main = true, icon = R.drawable.ic_compose) { p.goTo(Destination.home()) }
             Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(w.tile).heightIn(min = 48.dp).padding(start = 16.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
