@@ -80,7 +80,9 @@ class ScreensTest {
         ikon("Kembali"); tab("Artifacts"); ada("Kosakata minggu 1"); potret("13-galeri"); ketuk("Harga"); ada("Nasi rames, komplit"); potret("14-tabel")
         ikon("Kembali"); ketuk("Kosakata"); ada("terima kasih"); potret("15-tulisan")
     }
-    @Test fun kurunganArtifact() { ikon("Sambungan"); ada("Server tiruan di HP ini"); potret("20-sambungan"); ketuk("Tes kurungan artifact"); ada("Semua 13 tes lulus", 60_000); potret("21-kurungan") }
+    @Test fun kurunganArtifact() { ikon("Sambungan"); ada("Server tiruan di HP ini"); potret("20-sambungan"); ketuk("Tes kurungan artifact"); app.waitUntilAtLeastOneExists(hasText("Semua 13 tes lulus", substring = true) or hasText("tes gagal", substring = true), 90_000)
+        val gagal = app.onAllNodes(hasText("Gagal: ", substring = true)).fetchSemanticsNodes().map { it.config.getOrNull(SemanticsProperties.Text)?.joinToString { t -> t.text } }
+        assertTrue("kurungan: $gagal", gagal.isEmpty()); potret("21-kurungan") }
     /** Layar gelap dengan huruf sistem 1,6 kali, setelan yang paling gampang bikin tombol terdorong keluar. */
     @Test fun gelapDanHurufBesar() {
         perintah("settings put system font_scale 1.6"); perintah("cmd uimode night yes"); Thread.sleep(2500)

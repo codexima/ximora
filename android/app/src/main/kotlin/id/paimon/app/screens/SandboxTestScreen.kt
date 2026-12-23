@@ -55,7 +55,7 @@ fun SandboxTestScreen(p: Pemandu) {
     LaunchedEffect(Unit) {
         // Server tiruan sendiri, supaya tidak ikut mencatat lalu lintas obrolan.
         val t = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { FakeServer() }
-        try { ujiKurungan(c, wadah, t) { hasil += it } } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { hasil += HasilUji("Tesnya sendiri berhenti", false, e.toString()) } finally { t.close() }
+        try { kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) { ujiKurungan(c, wadah, t) { hasil += it } } } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { hasil += HasilUji("Tesnya sendiri berhenti", false, e.toString()) } finally { t.close() }
         val gagal = hasil.count { !it.lulus }; val mesin = WebView.getCurrentWebViewPackage()?.let { "${it.packageName} ${it.versionName}" } ?: "WebView nggak ketemu"
         ringkas = "${if (gagal == 0) "Semua ${hasil.size} tes lulus" else "$gagal dari ${hasil.size} tes gagal"}\nAndroid ${Build.VERSION.RELEASE}, ${Build.MANUFACTURER} ${Build.MODEL}\n$mesin"
     }
