@@ -1,4 +1,4 @@
 import { defineConfig } from "vite";
 
-// base relatif: hasil build bisa ditaruh di alamat mana pun, termasuk /paimon/ di alamat Nouride.
+// A relative base: the build can be placed at any address, including /paimon/ at Nouride's address.
 export default defineConfig({ base: "./", oxc: { jsx: { runtime: "automatic", importSource: "preact" } }, build: { outDir: "dist", assetsInlineLimit: 0 } });

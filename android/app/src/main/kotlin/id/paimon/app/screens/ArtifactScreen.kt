@@ -64,7 +64,7 @@ fun ArtifactScreen(p: Navigator, h: ArtifactPage, title: String, from: ChatPlace
                     "failed" -> { web = null; notice = "Halamannya nggak terbuka ($contents). Coba muat ulang." }
                     "crashed" -> { web = null; notice = "Halamannya berhenti sendiri. Coba muat ulang." }
                     "link" -> link = contents
-                } } }.also { it.expanded(src, channel, title) }
+                } } }.also { it.show(src, channel, title) }
             }
         } catch (e: CancellationException) { throw e } catch (e: Exception) { notice = "Halamannya gagal dibuka. ${e.message.orEmpty()}" }
     }

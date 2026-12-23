@@ -4,7 +4,7 @@ import http from "node:http";
 import { follow, sseReader } from "../src/engine/stream.ts";
 
 const jeda = (ms) => new Promise((r) => setTimeout(r, ms));
-/** Server SSE kecil; `jawab(req, res, ke)` mengatur tiap sambungan. */
+/** A small SSE server; `respond(req, res, nth)` handles each connection. */
 async function server(jawab) { let n = 0; const s = http.createServer((q, r) => jawab(q, r, ++n)); await new Promise((r) => s.listen(0, "127.0.0.1", r)); return { url: `http://127.0.0.1:${s.address().port}/`, tutup: () => { s.closeAllConnections(); s.close(); }, jumlah: () => n }; }
 const buka = (r) => r.writeHead(200, { "content-type": "text/event-stream" });
 const catat = () => { const c = { row: [], up: 0, down: 0, lost: 0, tolak: null }; return [c, { row: (x) => c.row.push(x.seq), pulse() {}, up: () => c.up++, down: () => c.down++, lost: () => c.lost++, refused: async (res) => { c.tolak = await res.text(); } }]; };

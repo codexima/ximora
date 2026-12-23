@@ -15,7 +15,7 @@ export function Mark({ size = 28 }: { size?: number }) {
 const PALETTES = [["#0f3d42", "#ff8fab", "#ffe3b0"], ["#7a1f3d", "#ffc2d1", "#8fd3c8"], ["#1f3a7a", "#ffd166", "#f4f7ff"], ["#5b3a0e", "#ffcf5c", "#fff3d6"], ["#233b1c", "#d8ec8f", "#ff9f7a"]];
 const hash = (s: string) => [...s].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7);
 
-/** Pola tegel, beda untuk tiap proyek dan selalu sama untuk proyek yang sama. */
+/** The tile pattern, different for each project and always the same for the same one. */
 export function Tile({ seed, scale = 40, className }: { seed: string; scale?: number; className?: string }) {
   const h = seed === "paimon" ? 0 : hash(seed), [a, b, c] = PALETTES[h % PALETTES.length]!, kind = (h >>> 4) % 3, id = `tegel-${seed.replace(/\W/g, "")}-${scale}`;
   return (
@@ -33,9 +33,9 @@ export function Tile({ seed, scale = 40, className }: { seed: string; scale?: nu
   );
 }
 
-/** Kotak isian yang baru muncul langsung siap diketik. */
+/** An input that has just appeared is ready to type in. */
 export const focus = (e: HTMLElement | null) => { e?.focus(); };
-/** Menggambar ulang tiap sumbernya berubah. */
+/** Redraws whenever its source changes. */
 export function useStore<T>(subscribe: (f: () => void) => () => void, get: () => T): T {
   const [, again] = useReducer((n: number) => n + 1, 0), seen = useRef(get());
   seen.current = get();
@@ -60,10 +60,10 @@ export function ago(at: number, now = Date.now()) {
 export const seconds = (ms: number) => (ms < 60_000 ? `${Math.max(1, Math.round(ms / 1000))} detik` : `${Math.floor(ms / 60_000)} menit ${Math.round((ms % 60_000) / 1000)} detik`);
 export const size = (b: number) => (b < 1024 * 1024 ? `${Math.max(1, Math.round(b / 1024))} KB` : `${(b / 1024 / 1024).toFixed(1).replace(".", ",")} MB`);
 
-/** Penanda jujur untuk yang belum bisa dipenuhi Nouride. */
+/** An honest marker for what Nouride can't supply yet. */
 export const Missing = ({ children = "Belum ada di Nouride" }: { children?: ComponentChildren }) => <span className="missing">{children}</span>;
 
-/** Tombol dengan menu yang menutup sendiri saat ditekan di luar atau Escape. */
+/** A button with a menu that closes by itself on a press outside it or on Escape. */
 export function Pop({ label, button, children, className = "", align = "left", up }: { label: string; button: ComponentChildren; children: (close: () => void) => ComponentChildren; className?: string; align?: "left" | "right"; up?: boolean }) {
   const [open, setOpen] = useState(false);
   const box = useRef<HTMLDivElement>(null);
@@ -71,7 +71,7 @@ export function Pop({ label, button, children, className = "", align = "left", u
     if (!open) return;
     const out = (e: Event) => { if (!box.current?.contains(e.target as Node)) setOpen(false); };
     const key = (e: KeyboardEvent) => { if (e.key === "Escape") { setOpen(false); box.current?.querySelector("button")?.focus(); } };
-    const blur = () => setOpen(false); // ketukan di dalam iframe artifact
+    const blur = () => setOpen(false); // a tap inside the artifact iframe
     document.addEventListener("pointerdown", out); document.addEventListener("keydown", key); window.addEventListener("blur", blur);
     return () => { document.removeEventListener("pointerdown", out); document.removeEventListener("keydown", key); window.removeEventListener("blur", blur); };
   }, [open]);
@@ -88,15 +88,15 @@ export function useKept(key: string, first: string): [string, (v: string) => voi
   const [value, set] = useState(read);
   const at = useRef(key);
   if (at.current !== key) { at.current = key; set(read()); }
-  return [value, (v) => { set(v); try { if (v === first) localStorage.removeItem(key); else localStorage.setItem(key, v); } catch { /* tidak apa-apa */ } }];
+  return [value, (v) => { set(v); try { if (v === first) localStorage.removeItem(key); else localStorage.setItem(key, v); } catch { /* that's fine */ } }];
 }
 
-/** Alamat dalam aplikasi: `obrolan` atau `obrolan--artifact`. Id asli bisa memuat titik dua dan tanda hubung ganda. */
+/** Addresses inside the app: `chat` or `chat--artifact`. Real ids may contain colons and double hyphens. */
 const part = (id: string) => encodeURIComponent(id).replace(/--/g, "%2D%2D");
 export const go = (to: string, artifact?: string) => { location.hash = part(to) + (artifact ? `--${part(artifact)}` : ""); };
 export const route = (hash: string) => { const read = (x?: string) => { try { return decodeURIComponent(x ?? ""); } catch { return ""; } }; const [a, b] = hash.replace(/^#/, "").split("--"); return { at: read(a), openId: b ? read(b) : undefined }; };
 
 const PLACE = "paimon-tempat";
-/** Tanda pagar di alamat hilang waktu melewati login Access, jadi tempat terakhirnya dititipkan dulu. */
-export const keepPlace = () => { try { sessionStorage.setItem(PLACE, location.hash); } catch { /* tidak apa-apa */ } };
-export const backToPlace = () => { try { const was = sessionStorage.getItem(PLACE); sessionStorage.removeItem(PLACE); if (was && !location.hash) location.replace(was); } catch { /* tidak apa-apa */ } };
+/** The hash in the address is lost when passing the Access login, so the last place is stored first. */
+export const keepPlace = () => { try { sessionStorage.setItem(PLACE, location.hash); } catch { /* that's fine */ } };
+export const backToPlace = () => { try { const was = sessionStorage.getItem(PLACE); sessionStorage.removeItem(PLACE); if (was && !location.hash) location.replace(was); } catch { /* that's fine */ } };

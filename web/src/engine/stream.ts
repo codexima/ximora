@@ -1,13 +1,13 @@
 /**
- * Aliran kejadian Nouride (`GET /events/stream?frames=1`), dibaca sendiri lewat `fetch`, bukan `EventSource`.
- * Dua hal tidak bisa dilihat `EventSource`: status yang menolak (gerbang Access atau sesi Nouride yang habis), dan
- * tanda hidup tiap 15 detik yang berupa komentar. Aturannya sama dengan `Aliran.kt` di app Android.
+ * Nouride's event stream (`GET /events/stream?frames=1`), read through `fetch` rather than `EventSource`.
+ * `EventSource` can't see two things: a refusing status (the Access gate, or an expired Nouride session), and the
+ * keep-alive sent every 15 seconds as a comment. The rules match `EventStream.kt` in the Android app.
  */
 import type { Row } from "./wire";
 
 export interface Block { id?: string; name?: string; data?: string }
 
-/** Memotong teks SSE jadi blok, berapa pun potongan datangnya. Blok yang isinya cuma `id:` juga diberikan: itu memajukan kursor. */
+/** Splits SSE text into blocks, however the chunks arrive. Blocks holding only an `id:` are passed on too: they advance the cursor. */
 export function sseReader(take: (b: Block) => void): (chunk: string) => void {
   let rest = "", b: Block = {};
   return (chunk) => {
@@ -25,14 +25,14 @@ export function sseReader(take: (b: Block) => void): (chunk: string) => void {
 
 export interface Listener {
   row(row: Row): void;
-  /** Frame bernama yang bukan urusan aliran sendiri: `thinking` dan `output`. */
+  /** Named frames that aren't the stream's own business: `thinking` and `output`. */
   pulse(d: { turnId: string; text?: string; line?: string }): void;
-  /** Tersambung. `major` adalah versi mayor alirannya. */
+  /** Connected. `major` is the major version of the stream. */
   up(major: string): void;
   down(): void;
-  /** Ada yang terlewat dan tidak akan datang lagi: muat ulang riwayatnya. */
+  /** Something was missed and won't come again: reload the history. */
   lost(): void;
-  /** Ditolak di pintu. Alirannya berhenti sampai dibuka lagi. */
+  /** Refused at the door. The stream stops until it is opened again. */
   refused(res: Response): Promise<void>;
 }
 
@@ -65,7 +65,7 @@ export function follow(url: string, on: Listener, { silence = 45_000, wait = WAI
       });
       const body = res.body.getReader();
       for (;;) { const { done, value } = await body.read(); if (done || mine.signal.aborted) break; alive(); read(text.decode(value, { stream: true })); }
-    } catch { /* putus: disambung lagi di bawah */ } finally { clearTimeout(quiet); mine.abort(); }
+    } catch { /* dropped: reconnected below */ } finally { clearTimeout(quiet); mine.abort(); }
   }
   void (async () => {
     while (!closed) {
@@ -77,7 +77,7 @@ export function follow(url: string, on: Listener, { silence = 45_000, wait = WAI
   })();
   return {
     close() { closed = true; current?.abort(); skip(); },
-    /** HP baru dibuka lagi, atau internetnya balik: jangan tunggu jedanya, dan jangan percaya sambungan yang lama diam. */
+    /** The phone was just reopened, or the internet is back: don't wait out the pause, and don't trust a connection that has been silent. */
     kick() { attempt = 0; if (Date.now() - heard > 20_000) current?.abort(); skip(); },
   };
 }

@@ -1,4 +1,4 @@
-/** Potongan bentuk kawat Nouride yang dipakai PAIMON. Ditulis ulang dari docs/EVENTS.md dan packages/wire; kunci lain diabaikan. */
+/** The parts of Nouride's wire shapes that PAIMON uses. Rewritten from docs/EVENTS.md and packages/wire; other keys are ignored. */
 export interface Row { seq: number; at: number; turnId: string; agentId: string; gatewayId: string; chatId: string; kind: string; data: Record<string, unknown> }
 export interface WireStep { seq: number; at: number; kind: string; text: string; ms?: number; callId?: string; name?: string; error?: boolean; outcome?: string; page?: string; approvalId?: string; like?: string }
 export interface WireFile { name: string; bytes?: number; direction: "in" | "out"; url?: string }

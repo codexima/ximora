@@ -1,4 +1,4 @@
-// Batas di PRD: JavaScript yang diunduh paling banyak 80 kB setelah gzip.
+// The limit in the PRD: at most 80 kB of downloaded JavaScript after gzip.
 import { readdirSync, readFileSync } from "node:fs";
 import { gzipSync } from "node:zlib";
 const dir = `${process.argv[2]}/assets/`, sum = readdirSync(dir).filter((f) => f.endsWith(".js")).reduce((n, f) => n + gzipSync(readFileSync(dir + f), { level: 9 }).length, 0);

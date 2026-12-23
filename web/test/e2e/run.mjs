@@ -1,5 +1,5 @@
-// Web sungguhan (hasil build) di Chromium, ke Nouride tiruan di balik tiruan Cloudflare Access.
-// Jalankan `npm run build:nouride` dulu, lalu `node test/e2e/run.mjs [folder tangkapan layar]`.
+// The real client (the build output) in Chromium, against the fake Nouride behind a fake Cloudflare Access.
+// Run `npm run build:nouride` first, then `node test/e2e/run.mjs [screenshot folder]`.
 import chromium from "@sparticuz/chromium"; import puppeteer from "puppeteer-core"; import { spawn } from "node:child_process"; import assert from "node:assert/strict"; import { writeFileSync } from "node:fs";
 const PORT = 4300 + Math.floor(Math.random() * 500), A = `http://localhost:${PORT}`, foto = process.argv[2];
 const srv = spawn(process.execPath, [new URL("../fake-nouride.mjs", import.meta.url).pathname], { env: { ...process.env, PORT, GERBANG: "1" }, stdio: ["ignore", "pipe", "inherit"] });

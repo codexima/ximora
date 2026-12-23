@@ -7,7 +7,7 @@ import { mockEngine } from "./engine/mock";
 import { nourideEngine } from "./engine/nouride";
 
 backToPlace();
-// Satu-satunya tempat mesin dipilih: `npm run build:nouride` untuk VPS, `npm run build` untuk prototipe.
+// The only place an engine is chosen: `npm run build:nouride` for the VPS, `npm run build` for the prototype.
 const engine = import.meta.env.MODE === "nouride" ? nourideEngine() : mockEngine();
 const root = document.getElementById("root")!;
 root.textContent = "";

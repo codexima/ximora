@@ -1,9 +1,9 @@
 /**
- * Nouride tiruan buat mengetes sambungan. Ditulis dari kontraknya (docs/EVENTS.md dan rute kontrol), bukan dari kodenya,
- * jadi lolos di sini belum berarti lolos di Nouride asli. Menyajikan dist-nouride di /paimon/ pada asal yang sama.
+ * A fake Nouride for testing the connection. Written from its contract (docs/EVENTS.md and the control routes), not from
+ * its code, so passing here doesn't yet mean passing on the real Nouride. Serves dist-nouride at /paimon/ on the same origin.
  *
- * Dengan GERBANG=1 ada tiruan Cloudflare Access di depannya: semua alamat butuh cookie CF_Authorization, kecuali
- * /artifact/*. Halaman loginnya di asal lain (PORT+1), seperti aslinya.
+ * With GATE=1 a fake Cloudflare Access stands in front: every address needs a CF_Authorization cookie, except
+ * /artifact/*. Its login page is on another origin (PORT+1), like the real one.
  */
 import http from "node:http";
 import { readFileSync, existsSync } from "node:fs";
@@ -14,7 +14,7 @@ import { fileURLToPath } from "node:url";
 const PORT = Number(process.env.PORT ?? 4180), here = dirname(fileURLToPath(import.meta.url)), DIST = join(here, "../dist-nouride"), GATE = process.env.GERBANG === "1", LOGIN = `http://127.0.0.1:${PORT + 1}`;
 let epoch = "e1", access = 1, session = 1;
 const sha = (s) => createHash("sha256").update(s).digest("hex"), sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-/** Aturan isi yang dipasang file server di VPS, dibaca dari berkas aslinya supaya yang dites sama dengan yang dipakai. */
+/** The content policy that the file server on the VPS sets, read from the real file so the tests use what gets deployed. */
 const CSP = /Content-Security-Policy "([^"]+)"/.exec(readFileSync(join(here, "../../vps/Caddyfile"), "utf8"))[1];
 const events = [], watchers = new Set(), turns = [], sessions = [], approvals = new Map(), knowledge = [], shares = [], tickets = new Map(), log = [], seen = [];
 let seq = 100, n = 0;
@@ -62,7 +62,7 @@ http.createServer(async (req, res) => {
   const url = new URL(req.url, `http://${req.headers.host}`), p = url.pathname, q = Object.fromEntries(url.searchParams);
   const send = (status, body, type = "application/json", extra = {}) => { res.writeHead(status, { "content-type": type, ...extra }); res.end(type === "application/json" ? JSON.stringify(body) : body); };
   const chunks = []; for await (const c of req) chunks.push(c); const raw = Buffer.concat(chunks);
-  // Yang cuma buat tes: di luar gerbang.
+  // Only for tests: outside the gate.
   if (p === "/__access") return send(302, "", "text/plain", { location: q.balik ?? "/paimon/", "set-cookie": `CF_Authorization=a${access}; Path=/; HttpOnly; SameSite=Lax` });
   if (p === "/__habis") { if (q.apa === "access") access++; else { session++; tickets.clear(); } watchers.forEach((w) => w.end()); watchers.clear(); return send(200, {}); }
   if (p === "/__putus") { watchers.forEach((w) => w.destroy()); watchers.clear(); return send(200, {}); }

@@ -1,9 +1,9 @@
 /**
- * Mesin asli: mengisi `State` dari Control API Nouride. Harus satu asal dengan Nouride, karena Nouride menolak kiriman
- * dari asal lain, dan masuknya memakai sesi dashboard. Kata sandi tidak pernah lewat sini.
+ * The real engine: fills `State` from Nouride's Control API. It has to share an origin with Nouride, because Nouride
+ * rejects requests from other origins, and signing in uses the dashboard session. Passwords never pass through here.
  *
- * Di depannya ada gerbang kedua, Cloudflare Access. Sesi Access yang habis dijawab 401 (karena permintaannya mengaku
- * XMLHttpRequest) atau dialihkan ke halaman login. Bedanya dengan 401 dari Nouride: jawaban Nouride selalu JSON.
+ * A second gate stands in front, Cloudflare Access. An expired Access session answers 401 (because requests claim to be
+ * XMLHttpRequest) or redirects to the login page. What tells it apart from Nouride's 401: Nouride always answers in JSON.
  */
 import { EFFORTS, effortName, modelName, type Artifact, type Chat, type Engine, type Option, type Project, type RemoteArtifacts, type State, type Turn } from "./types";
 import { Live, approvalOf, artifactId, cardsOf, turnOf } from "./reduce";
@@ -12,10 +12,10 @@ import type { Row, WireAgent, WireApproval, WireChoices, WireCollection, WireSes
 
 const PINS = "paimon-sematan";
 const at = encodeURIComponent;
-/** Batas satu kiriman lewat Cloudflare di paket Free dan Pro. */
+/** The limit for one upload through Cloudflare on the Free and Pro plans. */
 const SEND_MAX = 100 * 1024 * 1024;
 class Refused extends Error { constructor(message: string, readonly status: number) { super(message); } }
-/** Pintunya sudah menampilkan layarnya sendiri, jadi tidak perlu dikabarkan lagi. */
+/** The gate already shows its own screen, so there is nothing more to announce. */
 class Shut extends Refused {}
 
 export function nourideEngine(base = "/api/control"): Engine {
@@ -31,7 +31,7 @@ export function nourideEngine(base = "/api/control"): Engine {
   const editProject = (id: string, f: (p: Project) => Project) => set({ projects: state.projects.map((p) => (p.id === id ? f(p) : p)) });
   const agentOf = (projectId: string | null | undefined) => projectId ?? mainId;
 
-  /** Yang menolak Access atau Nouride? Keduanya bisa menjawab 401. */
+  /** Did Access or Nouride refuse? Both may answer 401. */
   async function doorOf(res: Response): Promise<"gate" | "login"> {
     if (res.type === "opaqueredirect") return "gate";
     const body = (await res.json().catch(() => null)) as { error?: unknown } | null;
@@ -53,10 +53,10 @@ export function nourideEngine(base = "/api/control"): Engine {
     return body;
   }
   const notice = (e: unknown) => { if (!(e instanceof Shut)) set({ notice: e instanceof Error ? e.message : String(e) }); };
-  /** Jalankan; kalau gagal, katakan. Tidak ada yang gagal diam-diam. */
+  /** Runs it, and says so when it fails. Nothing fails silently. */
   const attempt = async <T,>(work: () => Promise<T>): Promise<T | null> => { try { return await work(); } catch (e) { notice(e); return null; } };
 
-  // ── daftar ────────────────────────────────────────────────────────────────
+  // ── lists ────────────────────────────────────────────────────────────────
   const keyOf = (r: { agentId: string; gatewayId: string; chatId: string }) => `${r.agentId}|${r.gatewayId}|${r.chatId}`;
   const chatOf = (s: WireSession): Chat => {
     const was = state.chats.find((c) => c.id === s.id);
@@ -66,7 +66,7 @@ export function nourideEngine(base = "/api/control"): Engine {
     const { sessions } = await call<{ sessions: WireSession[] }>("/sessions?limit=200");
     const mine = sessions.filter((s) => !s.kind || s.kind === "private");
     mine.forEach((s) => keys.set(keyOf(s), s));
-    // Yang baru dibuat di sini mungkin belum punya baris di sana.
+    // A chat just created here may not have a row there yet.
     const fresh = state.chats.filter((c) => c.busy && !mine.some((s) => s.id === c.id));
     set({ chats: [...fresh, ...mine.map(chatOf)] });
   }
@@ -99,7 +99,7 @@ export function nourideEngine(base = "/api/control"): Engine {
     try {
       await call("/auth/me");
       await loadAgents();
-      // Alirannya dibuka dulu, baru daftarnya diambil: yang terjadi di antaranya tidak lewat begitu saja.
+      // The stream opens before the lists are fetched, so nothing slips by in between.
       await Promise.race([open(), new Promise((r) => setTimeout(r, 3000))]);
       await refresh();
       set({ phase: "ready" });
@@ -107,7 +107,7 @@ export function nourideEngine(base = "/api/control"): Engine {
     } catch (e) { if (!(e instanceof Shut)) { set({ phase: "down" }); notice(e); } }
   }
 
-  // ── aliran langsung ───────────────────────────────────────────────────────
+  // ── live stream ───────────────────────────────────────────────────────
   function open(): Promise<void> {
     stream?.close();
     let late: ReturnType<typeof setTimeout> | undefined;
@@ -116,7 +116,7 @@ export function nourideEngine(base = "/api/control"): Engine {
         row(row) { try { onRow(row); } catch (e) { console.error("baris tidak terbaca", row.kind, e); } },
         pulse(d) { const c = state.chats.find((x) => x.turns.some((t) => t.id === d.turnId)); if (c) editTurn(c.id, d.turnId, (t) => (t.status === "running" ? { ...t, now: d.line ?? d.text } : t)); },
         up(major) { clearTimeout(late); late = undefined; if (state.offline) set({ offline: false }); if (major !== "1") notice("Nouride-nya pakai versi aliran yang belum dikenal PAIMON. Sebagian tampilan bisa salah."); ready(); },
-        // Putus sekejap tidak perlu dikabarkan.
+        // A brief drop isn't worth announcing.
         down() { late ??= setTimeout(() => { if (stream === mine) set({ offline: true }); }, 1500); },
         lost: () => void attempt(refresh),
         refused: async (res) => shut(await doorOf(res)),
@@ -124,7 +124,7 @@ export function nourideEngine(base = "/api/control"): Engine {
       stream = mine;
     });
   }
-  /** Disusun ulang dari riwayat, termasuk jawaban yang sedang jalan. */
+  /** Rebuilt from history, including an answer that is still running. */
   async function refresh() {
     await loadSessions();
     live.clear();
@@ -132,7 +132,7 @@ export function nourideEngine(base = "/api/control"): Engine {
   }
   async function loadWhole(id: string) {
     await loadTurns(id);
-    // Yang sedang jalan tidak ada di riwayat: `/live` menyebut turn-nya, barisnya dibaca dari awal.
+    // A running turn isn't in history: `/live` names it, and its rows are read from the start.
     const { turn } = await call<{ turn: { id: string; status: string } | null }>(`/sessions/${at(id)}/live`);
     if (turn?.status === "running" && !live.has(turn.id)) await replay(id, undefined, turn.id);
   }
@@ -161,14 +161,14 @@ export function nourideEngine(base = "/api/control"): Engine {
     if (held) { held.push(row); return; }
     let l = live.get(row.turnId);
     if (!l) {
-      // Baris susulan dari turn yang sudah selesai (`usage`, `compact`) tidak membuka turn baru.
+      // Late rows from a finished turn (`usage`, `compact`) don't open a new turn.
       if (c.turns.some((t) => t.id === row.turnId && t.status !== "running")) return;
       if (!starts) { if (row.kind !== "usage" && row.kind !== "audit" && row.kind !== "context") void replay(c.id, row); return; }
       live.set(row.turnId, (l = new Live(row.turnId)));
     }
     if (l.take(row)) draw(c.id, l);
   }
-  /** Turn yang awalnya terlewat: baca barisnya dari awal, lalu lanjut dengan yang datang sementara itu. */
+  /** A turn whose start was missed: read its rows from the beginning, then continue with those that arrived meanwhile. */
   async function replay(chatId: string, first?: Row, turnId = first!.turnId) {
     if (replaying.has(turnId)) return;
     const held: Row[] = first ? [first] : [];
@@ -193,7 +193,7 @@ export function nourideEngine(base = "/api/control"): Engine {
     if (!c) return;
     const { steps, steers, pages, waits } = l.read(), cards = cardsOf(pages), running = l.status === "running";
     cards.forEach((a) => know(a.agent, a.path));
-    // Gelembung yang ditaruh duluan waktu mengirim diganti turn aslinya.
+    // The bubble placed early while sending is replaced by the real turn.
     const early = c.turns.findIndex((t) => t.id === l.id || (t.id.startsWith("tmp-") && (sent.get(t.id) ? sent.get(t.id) === l.messageId : true)));
     const was = c.turns[early];
     if (waits && !approvals.has(waits)) void attempt(async () => { const { approval } = await call<{ approval: WireApproval }>(`/approvals/${at(waits)}`); approvals.set(waits, approvalOf(approval)); draw(chatId, l); });
@@ -215,7 +215,7 @@ export function nourideEngine(base = "/api/control"): Engine {
       else if (earlier.length) earlier.at(-1)!.reply += (earlier.at(-1)!.reply ? "\n\n" : "") + m.content;
     }
     const old = t.turns.map((x) => turnOf(x, url)).sort((a, b) => a.startedAt - b.startedAt);
-    // Pilihan yang sudah dijawab: pesan berikutnya persis salah satunya.
+    // Suggested replies that were already picked: the next message is exactly one of them.
     old.forEach((x, i) => { const next = old[i + 1]?.prompt; if (x.question && next && x.question.choices.includes(next)) x.question.picked = next; });
     t.turns.forEach((x) => cardsOf(x.steps.flatMap((s) => s.page ?? [])).forEach((a) => know(a.agent, a.path)));
     editChat(id, (c) => ({ ...c, loaded: true, readOnly: t.session ? !t.session.writable : false, turns: [...earlier, ...old, ...c.turns.filter((x) => (x.status === "running" || x.id.startsWith("tmp-")) && !old.some((o) => o.id === x.id))] }));
@@ -223,7 +223,7 @@ export function nourideEngine(base = "/api/control"): Engine {
 
   // ── artifacts ─────────────────────────────────────────────────────────────
   const q = (agent: string, path: string) => `agent=${at(agent)}&path=${at(path)}`;
-  /** Cukup dikenal buat kartu; rinciannya menyusul. */
+  /** Known well enough for a card; the details follow. */
   function know(agent: string, path: string, name?: string) {
     const id = artifactId(agent, path);
     if (state.artifacts.some((a) => a.id === id)) return;
@@ -238,7 +238,7 @@ export function nourideEngine(base = "/api/control"): Engine {
       set({ artifacts: state.artifacts.map((x): Artifact => (x.id === id ? { ...x, name: a.title ?? x.name, kind: a.pages.length > 1 ? `${KIND[a.kind] ?? a.kind}, ${a.pages.length} halaman` : KIND[a.kind] ?? a.kind, remote: { agent, path: a.pages[0]?.path ?? path, pages: a.pages, sha: a.sha256, picture: a.picture ? `${base}/artifacts/picture?${q(agent, a.pages[0]?.path ?? path)}&v=${a.picture}` : undefined } } : x)) });
     } catch (e) { if (e instanceof Refused && e.status === 404) set({ artifacts: state.artifacts.filter((x) => x.id !== artifactId(agent, path)) }); }
   }
-  /** Nouride memberi daftar artifact lewat obrolan, jadi satu obrolan milik tiap agent cukup. */
+  /** Nouride lists artifacts through a chat, so one chat per agent is enough. */
   async function listArtifacts(agent: string) {
     const s = [...keys.values()].find((x) => x.agentId === agent);
     if (!s) return;
@@ -258,14 +258,14 @@ export function nourideEngine(base = "/api/control"): Engine {
     notice,
   };
 
-  // ── proyek ────────────────────────────────────────────────────────────────
+  // ── projects ────────────────────────────────────────────────────────────────
   async function collectionOf(id: string, make: boolean): Promise<string | null> {
     if (collections.has(id)) return collections.get(id)!;
     const { collections: all } = await call<{ collections: WireCollection[] }>("/knowledge");
     let found = all.find((c) => !c.archived && c.agents?.length === 1 && c.agents[0] === id)?.id;
     if (!found && make) {
       const p = state.projects.find((x) => x.id === id);
-      // Namanya bisa bentrok dengan koleksi lain, jadi ditambah id agent-nya.
+      // The name could clash with another collection, so the agent's id is added.
       found = (await call<{ collection: WireCollection | null }>("/knowledge", { json: { name: `${p?.name ?? id} (${id})`.slice(0, 80), description: (p?.about ?? "").slice(0, 300), agents: [id] } })).collection?.id;
     }
     if (found) collections.set(id, found);
@@ -277,7 +277,7 @@ export function nourideEngine(base = "/api/control"): Engine {
     editProject(id, (p) => ({ ...p, files: docs.map((d) => ({ name: d.path, bytes: d.size, status: d.status })) }));
   }
   const file = async (agent: string, name: string) => (await call<{ content: string }>(`/agents/${at(agent)}/files/${name}`)).content;
-  /** Disimpan cuma kalau filenya masih seperti waktu dibuka: agent juga menulis MEMORY.md. */
+  /** Saved only if the file is still as it was when opened: the agent writes MEMORY.md too. */
   const save = (agent: string, name: string, content: string, expected: string) => call(`/agents/${at(agent)}/files/${name}`, { json: { content, expected } });
 
   const engine: Engine = {
@@ -324,7 +324,7 @@ export function nourideEngine(base = "/api/control"): Engine {
           files.forEach((f) => form.append("files", f));
           attachments = (await call<{ files: { path: string; name: string; mimeType: string }[] }>("/chat/upload", { form })).files.map((f) => ({ path: f.path, mimeType: f.mimeType, filename: f.name }));
         }
-        // Obrolan yang sedang terbuka didaftarkan dulu, supaya baris pertamanya tidak lewat begitu saja.
+        // The open chat is registered first, so its first rows don't slip by.
         const r = await call<{ sessionId: string; chatId: string; messageId: string; agentId: string }>("/chat/send", { json: { ...(text ? { text } : {}), ...(attachments ? { attachments } : {}), ...(old ? { sessionId: old.id } : { agent, ...(input.model ? { model: input.model } : {}), ...(input.effort ? { effort: input.effort } : {}) }) } });
         if (!steering) sent.set(early, r.messageId);
         if (!old) {
@@ -356,7 +356,7 @@ export function nourideEngine(base = "/api/control"): Engine {
       void attempt(async () => { try { await call("/chat/choices", { json: { sessionId: id, ...(model !== was.model ? { model } : {}), ...(effort !== was.effort ? { effort } : {}) } }); } catch (e) { editChat(id, (c) => ({ ...c, model: was.model, effort: was.effort })); throw e; } });
     },
     deleteChat: (id) => void attempt(async () => { await call(`/sessions/${at(id)}`, { method: "DELETE" }); set({ chats: state.chats.filter((c) => c.id !== id) }); }),
-    pin(id) { if (!pinned.delete(id)) pinned.add(id); try { localStorage.setItem(PINS, JSON.stringify([...pinned])); } catch { /* tidak apa-apa */ } editChat(id, (c) => ({ ...c, pinned: pinned.has(id) })); },
+    pin(id) { if (!pinned.delete(id)) pinned.add(id); try { localStorage.setItem(PINS, JSON.stringify([...pinned])); } catch { /* that's fine */ } editChat(id, (c) => ({ ...c, pinned: pinned.has(id) })); },
 
     async createProject({ name, about, instructions, model, exec }) {
       const slug = name.toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g, "-").replace(/^[^a-z]+|-+$/g, "").slice(0, 26) || "proyek";
@@ -365,7 +365,7 @@ export function nourideEngine(base = "/api/control"): Engine {
       for (let n = 2; taken.has(id); n++) id = `${slug}-${n}`;
       return attempt(async () => {
         const provider = agents.find((a) => a.id === mainId)?.provider;
-        // Izin otomatis selalu mati: perintah apa pun dari proyek baru tetap bertanya dulu.
+        // Automatic approval is always off: any command from a new project still asks first.
         const made = await call<{ id: string }>("/setup/agent", { json: { id, display_name: name, headline: about.slice(0, 150), system_prompt: instructions, model, ...(provider ? { provider } : {}), allow_exec: exec, auto_on: false } });
         await loadAgents();
         await collectionOf(made.id, true).catch((e) => notice(`Proyeknya jadi, tapi tempat filenya belum: ${(e as Error).message}`));
@@ -403,7 +403,7 @@ export function nourideEngine(base = "/api/control"): Engine {
     saveEdit() {}, restore() {}, reset() {},
   };
 
-  /** Obrolan baru: gateway lokalnya baru diketahui dari baris pertamanya atau dari daftar, jadi dibaca dari daftar. */
+  /** A new chat: its local gateway is only known from its first row or from the list, so it is read from the list. */
   async function adopt(n: { id: string; agentId: string; chatId: string; projectId: string | null; model: string; effort: string; turn: Turn; title: string }) {
     set({ chats: [{ id: n.id, projectId: n.projectId, title: n.title.slice(0, 60) || "Obrolan baru", updatedAt: Date.now(), pinned: false, busy: true, loaded: true, model: n.model, effort: n.effort, turns: [n.turn] }, ...state.chats.filter((c) => c.id !== n.id)] });
     const { turn } = await call<{ turn: { id: string; status: string } | null }>(`/sessions/${at(n.id)}/live`);

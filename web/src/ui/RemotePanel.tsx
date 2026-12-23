@@ -1,7 +1,7 @@
 /**
- * Panel artifact buat mesin asli. Halamannya dibingkai dari alamat yang diberikan Nouride, bukan disusun di sini:
- * mode lihat menjalankan skrip halamannya, mode ubah cuma menjalankan skrip Nouride, yang memberi tombol Ask dan
- * Edit words di tiap bagian. Semua pesan dari bingkai membawa kanal acak yang dibuat untuk satu kali muat.
+ * The artifact panel for the real engine. The page is framed from the address Nouride gives, not assembled here: view
+ * mode runs the page's scripts, edit mode only runs Nouride's script, which adds the Ask and Edit words buttons to each
+ * part. Every message from the frame carries a random channel made for a single load.
  */
 import { useCallback, useEffect, useRef, useState } from "preact/hooks";
 import { Ellipsis, Maximize2, Minimize2, PencilLine, RotateCw, Share2, Table2, X } from "lucide-preact";
@@ -15,7 +15,7 @@ const isPage = (v: unknown): v is string => typeof v === "string" && v.length > 
 const label = (p: string) => p.slice(p.lastIndexOf("/") + 1).replace(/\.\w+$/, "").replace(/^index$/, "Utama").replace(/[-_]/g, " ");
 const cut = (v: unknown, n: number) => String(v ?? "").slice(0, n);
 
-/** Isi yang diketahui agent soal bagian yang ditunjuk: labelnya, penandanya di file, kata pertamanya, dan di mana. */
+/** What the agent is told about the part pointed at: its label, its marker in the file, its first words, and where it is. */
 export function askOf(page: string, d: Record<string, unknown>): Pointed {
   const words = cut(d.words, 80), name = cut(d.label, 80), tag = cut(d.tag, 40), inside = cut(d.within, 80);
   const id = typeof d.id === "string" ? ` (data-mid ${d.id})` : "", around = [inside && `"${inside}"`, typeof d.withinId === "string" && `(data-mid ${d.withinId})`].filter(Boolean).join(" ");
@@ -47,7 +47,7 @@ export function RemotePanel({ a, place, engine, wide, onWide, onClose, onPoint }
   const kind = place.pages.find((p) => p.path === path)?.kind ?? "html", words = kind === "markdown" || kind === "table";
   const dirty = pending.size > 0 || (text !== null && text.now !== text.was);
 
-  /** Halaman dibuka untuk dilihat. */
+  /** Opens a page for viewing. */
   useEffect(() => {
     if (editing && !words) return;
     let on = true;
@@ -64,7 +64,7 @@ export function RemotePanel({ a, place, engine, wide, onWide, onClose, onPoint }
   }, [agent, path, editing, words, again]);
   useEffect(() => { api.sources(agent, place.path).then((s) => setSources(s.calculations.length || s.files.length ? s : null)).catch(() => setSources(null)); }, [agent, place.path, again]);
 
-  /** Agent bisa mengubah filenya kapan saja: dilihat tiap tiga detik, dimuat ulang kecuali kamu sedang mengubah. */
+  /** The agent may change the file at any time: checked every three seconds, and reloaded unless you are editing. */
   useEffect(() => {
     const t = setInterval(() => {
       if (document.visibilityState !== "visible" || saving) return;
@@ -77,7 +77,7 @@ export function RemotePanel({ a, place, engine, wide, onWide, onClose, onPoint }
   heard.current = (d) => {
     if (d.kind === "shown" && isPage(d.page) && !editing) {
       const next = folderOf(place.path) + d.page;
-      // Tautan di dalam halaman memindahkan bingkainya sendiri: tab ikut, bingkainya jangan dimuat dua kali.
+      // A link inside the page moves its own frame: the tab follows, and the frame must not load twice.
       if (next !== path && load) { setLoad({ ...load, path: next }); shownAt.current = next; }
     } else if (d.kind === "edit" && typeof d.id === "string" && Array.isArray(d.before) && Array.isArray(d.after)) {
       const e = d as unknown as Edit;
@@ -94,7 +94,7 @@ export function RemotePanel({ a, place, engine, wide, onWide, onClose, onPoint }
     return () => window.removeEventListener("message", hear);
   }, [load?.channel]);
 
-  /** Isi layar sekarang, supaya mode ubah memperlihatkan yang sama walau skripnya berhenti. */
+  /** What is on screen now, so edit mode shows the same even though its scripts are stopped. */
   const snapshot = useCallback(() => new Promise<string | undefined>((done) => {
     const w = frame.current?.contentWindow;
     if (!w || !load) return done(undefined);
@@ -159,7 +159,7 @@ export function RemotePanel({ a, place, engine, wide, onWide, onClose, onPoint }
   );
 }
 
-/** Tautan yang masih hidup dibaca dari Nouride tiap kotaknya dibuka. */
+/** Links that are still alive are read from Nouride each time the box opens. */
 function RemoteShare({ a, place, engine }: { a: Artifact; place: RemotePlace; engine: Engine }) {
   const [state, setState] = useState<{ publicUrl: string | null; live?: Artifact["share"] } | null>(null);
   useEffect(() => { engine.remote!.shares(place.agent, place.path).then((s) => { const l = s.links[0]; setState({ publicUrl: s.publicUrl, live: l && { id: l.id, url: l.url, until: l.expiresAt, password: l.password } }); }).catch(engine.remote!.notice); }, [a.share]);

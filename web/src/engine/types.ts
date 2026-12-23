@@ -1,13 +1,13 @@
 /**
- * Bentuk data yang dipakai tampilan, dan kontrak ke mesinnya.
+ * The data shapes that the interface uses, and its contract with the engine.
  *
- * Namanya sengaja dekat dengan Nouride (turn, step, approval), supaya mesin aslinya nanti tinggal mengisi bentuk ini.
- * Rute di komentar ada di bawah /api/control milik Nouride, dibaca dari repo di commit 99aca87.
+ * Names stay close to Nouride (turn, step, approval) on purpose, so the real engine only has to fill in these shapes.
+ * Routes in the comments are under Nouride's /api/control, read from the repository at commit 99aca87.
  */
 
 export type StepState = "run" | "ok" | "fail";
 
-/** Satu langkah kerja: `tool` / `tool_done` di event stream, berpasangan lewat callId. */
+/** One work step: `tool` / `tool_done` in the event stream, paired by callId. */
 export interface Step {
   id: string;
   kind: "think" | "read" | "write" | "run" | "search" | "note";
@@ -17,17 +17,17 @@ export interface Step {
   ms?: number;
 }
 
-/** Izin yang ditunggu: `waiting` di event stream, dijawab lewat POST /approvals/:id/{allow-once,allow-always,deny}. */
+/** A pending approval: `waiting` in the event stream, answered through POST /approvals/:id/{allow-once,allow-always,deny}. */
 export interface Approval {
   id: string;
   title: string;
   command: string;
-  /** "Izinkan seterusnya" cuma ditawarkan kalau ada gunanya. */
+  /** "Allow always" is only offered when it has a use. */
   grantable?: boolean;
   answer?: "allow-once" | "allow-always" | "deny";
 }
 
-/** Pertanyaan berpilihan dari agent (`question` di sebuah turn). */
+/** A question with choices from the agent (`question` on a turn). */
 export interface Question {
   text: string;
   choices: string[];
@@ -37,12 +37,12 @@ export interface Question {
 export interface FileRef {
   name: string;
   bytes: number;
-  /** Isinya, selama belum diunggah. */
+  /** Its content, until it is uploaded. */
   file?: File;
   url?: string;
 }
 
-/** Bagian artifact yang ditunjuk: nama buat dibaca, dan rinciannya buat agent. */
+/** The part of an artifact that was pointed at: a name to read, and the details for the agent. */
 export interface Pointed {
   label: string;
   detail?: string;
@@ -52,32 +52,32 @@ export interface Turn {
   id: string;
   prompt: string;
   files?: FileRef[];
-  /** Elemen artifact yang ditunjuk waktu bertanya. */
+  /** The artifact element pointed at when asking. */
   pointed?: string;
-  /** Dimulai Nouride sendiri, bukan diketik: jadwal, atau kerjaan latar yang selesai. */
+  /** Started by Nouride itself, not typed: a schedule, or background work that finished. */
   auto?: boolean;
   steps: Step[];
-  /** Pesan yang dikirim selagi agent bekerja (`steer`). */
+  /** Messages sent while the agent works (`steer`). */
   steers?: string[];
   reply: string;
   status: "running" | "done" | "failed" | "cancelled" | "interrupted";
   error?: string;
-  /** Yang sedang terjadi sekarang, dari frame `thinking` dan `output`. */
+  /** What is happening right now, from the `thinking` and `output` frames. */
   now?: string;
   model: string;
   startedAt: number;
   endedAt?: number;
   approval?: Approval;
   question?: Question;
-  /** Kartu artifact di bawah jawaban. */
+  /** Artifact cards under the answer. */
   artifacts?: { id: string; version?: number }[];
-  /** File yang dikirim balik agent. */
+  /** Files the agent sent back. */
   out?: FileRef[];
 }
 
 export interface Chat {
   id: string;
-  /** null: agent utama. Selain itu proyeknya, alias agent-nya. Tidak bisa pindah setelah obrolan dibuat. */
+  /** null: the main agent. Otherwise its project, which is its agent. It can't move once the chat exists. */
   projectId: string | null;
   title: string;
   updatedAt: number;
@@ -85,24 +85,24 @@ export interface Chat {
   model: string;
   effort: string;
   turns: Turn[];
-  /** Riwayatnya sudah diambil. */
+  /** Its history has been fetched. */
   loaded: boolean;
   busy?: boolean;
   waiting?: boolean;
-  /** Terjadi di Telegram atau lainnya: dibaca di sini, dibalas di sana. */
+  /** Happens in Telegram or elsewhere: read here, answered there. */
   readOnly?: boolean;
-  /** Artifact yang sedang aktif di obrolan ini: GET/PUT /sessions/:id/artifact. */
+  /** The artifact currently active in this chat: GET/PUT /sessions/:id/artifact. */
   activeArtifact?: string;
 }
 
-/** Proyek = satu agent Nouride ditambah satu koleksi knowledge yang cuma dibaca agent itu. */
+/** A project = one Nouride agent plus one knowledge collection that only that agent reads. */
 export interface Project {
   id: string;
   name: string;
   about: string;
-  /** SOUL.md agent-nya. */
+  /** The agent's SOUL.md. */
   instructions: string;
-  /** MEMORY.md agent-nya: catatan yang dia tulis sendiri. */
+  /** The agent's MEMORY.md: notes it writes itself. */
   notes: string;
   files: (FileRef & { status: "indexed" | "listed" | "unreadable" })[];
   model: string;
@@ -131,11 +131,11 @@ export interface Artifact {
   name: string;
   kind: string;
   updatedAt?: number;
-  /** Kosong pada mesin asli: Nouride cuma menyimpan versi terakhir. */
+  /** Empty on the real engine: Nouride only keeps the latest version. */
   versions: ArtifactVersion[];
-  /** Diisi mesin asli: di mana halamannya, dan apa saja isinya. */
+  /** Filled by the real engine: where its page is, and what it contains. */
   remote?: RemotePlace;
-  /** sources.json di folder artifact. */
+  /** sources.json in the artifact's folder. */
   sources?: { file: string; rows: number; figures: { name: string; result: string; how: string }[] };
   share?: { id?: string; url?: string; until: number; password: boolean };
 }
@@ -152,15 +152,15 @@ export interface State {
   chats: Chat[];
   projects: Project[];
   artifacts: Artifact[];
-  /** `gate`: sesi Cloudflare Access habis. `login`: sesi Nouride habis. */
+  /** `gate`: the Cloudflare Access session expired. `login`: the Nouride session expired. */
   phase: "loading" | "ready" | "gate" | "login" | "down";
-  /** Alirannya putus dan sedang dicoba lagi. Yang sudah tampil tetap terbaca. */
+  /** The stream dropped and is being retried. What is on screen stays readable. */
   offline?: boolean;
-  /** Kabar singkat di atas layar: gagal simpan, ditolak, dan semacamnya. */
+  /** A short notice at the top of the screen: a failed save, a refusal, and the like. */
   notice?: string;
-  /** Nama dan model agent utama. */
+  /** Name and model of the main agent. */
   main: { name: string; model: string };
-  /** Pilihan model per proyek; "" untuk agent utama. */
+  /** Model choices per project; "" for the main agent. */
   models: Record<string, Option[]>;
   efforts: Option[];
 }
@@ -174,46 +174,46 @@ export interface SendInput {
   model?: string;
   effort?: string;
   pointed?: Pointed;
-  /** Artifact yang lagi terbuka di panel waktu pesan dikirim. */
+  /** The artifact open in the panel when the message was sent. */
   artifactId?: string;
 }
 
-/** Semua yang boleh dilakukan tampilan ke mesinnya. Sekarang diisi `mock.ts`, nanti `nouride.ts`. */
+/** Everything the interface may ask of its engine. `mock.ts` fills it for the prototype, `nouride.ts` for real. */
 export interface Engine {
   get(): State;
   subscribe(fn: () => void): () => void;
-  /** Ada pada mesin asli saja: jalur ke bingkai dan isi artifact. */
+  /** Only on the real engine: the way to the artifact's frame and content. */
   remote?: RemoteArtifacts;
   prototype: boolean;
-  /** Coba masuk lagi tanpa memuat ulang halaman. */
+  /** Tries to sign in again without reloading the page. */
   retry?(): void;
 
   /** GET /sessions/:id/turns, /chat/choices */
   openChat(id: string): void;
-  /** GET /agents/:id/files/*, /knowledge, dan artifact milik agent-nya */
+  /** GET /agents/:id/files/*, /knowledge, and the agent's artifacts */
   openProject(id: string): void;
-  /** Daftar per agent, digabung */
+  /** Lists per agent, combined */
   openGallery(): void;
-  /** GET /sessions?q= ; null: cari di yang sudah ada saja */
+  /** GET /sessions?q= ; null: search only what is already here */
   search(q: string): Promise<string[] | null>;
   dismiss(): void;
 
-  /** POST /chat/upload lalu POST /chat/send; jawabannya datang dari GET /events/stream. Balikannya id obrolan. */
+  /** POST /chat/upload then POST /chat/send; the answer arrives from GET /events/stream. Returns the chat id. */
   send(chatId: string | null, input: SendInput): Promise<string | null>;
   /** POST /stop */
   stop(chatId: string): void;
   /** POST /approvals/:id/:decision */
   answer(chatId: string, approvalId: string, decision: "allow-once" | "allow-always" | "deny"): void;
-  /** Dikirim sebagai pesan biasa lewat POST /chat/send */
+  /** Sent as an ordinary message through POST /chat/send */
   choose(chatId: string, choice: string): void;
   /** POST /chat/choices */
   setModel(chatId: string, model: string, effort: string): void;
   /** DELETE /sessions/:id */
   deleteChat(chatId: string): void;
-  /** Belum ada di Nouride: disimpan di browser. */
+  /** Not in Nouride yet: kept in the browser. */
   pin(chatId: string): void;
 
-  /** POST /setup/agent, lalu POST /knowledge dengan agents: [id] */
+  /** POST /setup/agent, then POST /knowledge with agents: [id] */
   createProject(input: Pick<Project, "name" | "about" | "instructions" | "model"> & { exec: boolean }): Promise<string | null>;
   /** POST /agents/:id/files/SOUL.md, /agents/:id/name, /agents/:id/headline, /agents/:id/model */
   updateProject(id: string, patch: Partial<Pick<Project, "name" | "about" | "instructions" | "model">>): void;
@@ -224,20 +224,20 @@ export interface Engine {
   /** POST /agents/:id/files/MEMORY.md */
   setNotes(projectId: string, notes: string): void;
 
-  /** POST /artifacts/edit: kata-kata yang diubah langsung di halamannya. */
+  /** POST /artifacts/edit: words changed directly on the page. */
   saveEdit(artifactId: string, path: string, html: string): void;
-  /** Belum ada di Nouride: riwayat versi. */
+  /** Not in Nouride yet: version history. */
   restore(artifactId: string, version: number): void;
-  /** POST /artifacts/shares dan /artifacts/shares/revoke */
+  /** POST /artifacts/shares and /artifacts/shares/revoke */
   share(artifactId: string, days: number, password: string): void;
   unshare(artifactId: string): void;
   revoke?(artifactId: string, linkId: string): void;
 
-  /** Cuma di prototipe. */
+  /** Only in the prototype. */
   reset(): void;
 }
 
-/** Yang dipakai panel artifact buat bicara dengan Nouride. Jalurnya relatif ke folder agent. */
+/** What the artifact panel uses to talk to Nouride. Paths are relative to the agent's folder. */
 export interface RemoteArtifacts {
   about(agent: string, path: string): Promise<{ title: string | null; kind: string; sha256: string; pages: { path: string; kind: string }[]; picture: string | null }>;
   view(agent: string, path: string, channel: string): Promise<string>;
@@ -264,7 +264,7 @@ export const EFFORTS: Option[] = [
 ];
 const LEVEL: Record<string, string> = { none: "Tanpa mikir", minimal: "Minim", low: "Ringan", medium: "Sedang", high: "Dalam", xhigh: "Lebih dalam", max: "Paling dalam" };
 export const effortName = (id: string) => LEVEL[id] ?? id;
-/** `deepseek/deepseek-v4-pro` jadi `Deepseek v4 pro` kalau namanya tidak dikenal. */
+/** `deepseek/deepseek-v4-pro` becomes `Deepseek v4 pro` when the name isn't known. */
 export const modelName = (id: string) => {
   const known = MODELS.find((m) => m.id === id || id.endsWith(`/${m.id}`));
   if (known) return known.name;

@@ -91,7 +91,7 @@ export function ChatView({ chat, engine, open, onOpen, pointed, onUnpoint }: { c
 
   useEffect(() => engine.openChat(chat.id), [chat.id]);
 
-  // Artifact yang baru jadi langsung terbuka di laptop; di HP cukup kartunya.
+  // A fresh artifact opens right away on a laptop; on a phone its card is enough.
   const seen = useRef(`${last?.id}:${last?.artifacts?.map((a) => `${a.id}/${a.version}`)}`);
   const mark = `${last?.id}:${last?.artifacts?.map((a) => `${a.id}/${a.version}`)}`;
   useEffect(() => {

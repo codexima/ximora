@@ -1,4 +1,4 @@
-/** Data contoh. Semua nama, angka, dan percakapannya karangan. */
+/** Sample data. Every name, number and conversation is made up. */
 import { EFFORTS, MODELS, type State, type Turn } from "./types";
 import menu from "../samples/menu-index.html?raw";
 import rekap from "../samples/menu-recap.html?raw";

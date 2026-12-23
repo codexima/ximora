@@ -6,9 +6,9 @@ export type FrameMode = "view" | "edit" | "point";
 const SCRIPT = /<script\b[\s\S]*?<\/script>/gi;
 
 /**
- * Halaman artifact, di kotak pasir tanpa origin. Di Nouride alamat bingkainya datang dari POST /artifacts/view atau
- * /artifacts/edit-view; di prototipe isinya ditaruh langsung. Aturan ubah-langsungnya ditiru dari Nouride: skrip halaman
- * tidak jalan selama diubah, jadi yang diubah hanya kata-kata yang memang tertulis di filenya.
+ * An artifact page, in a sandbox without an origin. In Nouride the frame's address comes from POST /artifacts/view or
+ * /artifacts/edit-view; in the prototype its content is placed directly. The rules for direct editing mirror Nouride:
+ * page scripts don't run while editing, so only words that are really written in the file can be changed.
  */
 const BRIDGE = `<script data-bridge>(()=>{let mode='MODE';const say=m=>parent.postMessage({paimon:1,...m},'*');
 const css=document.createElement('style');css.dataset.bridge='';css.textContent='[data-hit]{outline:3px solid #c92f5f!important;outline-offset:2px;cursor:pointer!important}[contenteditable]{outline:2px dashed #c92f5f88;outline-offset:3px;min-width:1ch}[contenteditable]:focus{outline:2px solid #c92f5f}';document.head.append(css);
@@ -26,7 +26,7 @@ export function pageFor(html: string, mode: FrameMode) {
   const bridge = BRIDGE.replace("MODE", mode);
   return body.includes("</body>") ? body.replace("</body>", () => `${bridge}</body>`) : body + bridge;
 }
-/** Skrip yang dicabut selama mengubah, dikembalikan ke akhir halamannya. */
+/** Scripts removed while editing, put back at the end of the page. */
 const withScripts = (edited: string, original: string) => edited.replace("</body>", () => `${(original.match(SCRIPT) ?? []).join("")}</body>`);
 
 export interface FrameHandle { read(): void }
@@ -61,7 +61,7 @@ export function Frame({ html, title, mode, onGo, onPoint, onDirty, onHtml, handl
   return <iframe ref={ref} className="frame" title={title} sandbox="allow-scripts" srcdoc={doc} onLoad={() => { if (!editing) tell({ mode }); }} />;
 }
 
-/** Gambar kecil di kartu. Di Nouride ini preview.png lewat GET /artifacts/picture. */
+/** The small picture on a card. In Nouride this is preview.png through GET /artifacts/picture. */
 export const Thumb = ({ a, html }: { a: Artifact; html?: string }) => (
   <span className="thumb" aria-hidden="true">{html !== undefined ? <iframe tabIndex={-1} title="" sandbox="allow-scripts" scrolling="no" srcdoc={html} loading="lazy" /> : a.remote?.picture ? <img src={a.remote.picture} alt="" loading="lazy" /> : <Tile seed={a.id} />}</span>
 );

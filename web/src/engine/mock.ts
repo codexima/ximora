@@ -1,6 +1,6 @@
 /**
- * Mesin tiruan: memegang data contoh dan pura-pura bekerja, supaya tampilannya bisa dicoba tanpa VPS.
- * Urutan kejadiannya meniru event stream Nouride: langkah mulai, langkah selesai, menunggu izin, jawaban mengalir, selesai.
+ * The mock engine: holds sample data and pretends to work, so the interface can be tried without a VPS.
+ * Its events follow the order of Nouride's event stream: step starts, step ends, waiting for approval, answer streaming, done.
  */
 import { EFFORTS, MODELS, type Artifact, type Chat, type Engine, type Project, type SendInput, type State, type Step, type Turn } from "./types";
 import { seed } from "./seed";
@@ -20,11 +20,11 @@ function load(): State {
   try {
     const kept = JSON.parse(localStorage.getItem(KEY) ?? "null") as State | null;
     if (kept?.chats && kept.projects && kept.artifacts) {
-      // Yang sedang jalan waktu halaman ditutup ditandai terputus, seperti turn `interrupted`.
+      // Whatever was running when the page closed is marked as cut off, like an `interrupted` turn.
       for (const c of kept.chats) for (const t of c.turns) if (t.status === "running") t.status = "interrupted";
       return { ...kept, phase: "ready", notice: undefined, efforts: EFFORTS };
     }
-  } catch { /* penyimpanan browser bisa saja ditutup */ }
+  } catch { /* browser storage may be blocked */ }
   return seed();
 }
 
@@ -38,7 +38,7 @@ export function mockEngine(): Engine {
     state = next;
     subs.forEach((f) => f());
     clearTimeout(saving);
-    saving = setTimeout(() => { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch { /* tidak apa-apa */ } }, 300);
+    saving = setTimeout(() => { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch { /* that's fine */ } }, 300);
   };
   const editChat = (cid: string, f: (c: Chat) => Chat) => commit({ ...state, chats: state.chats.map((c) => (c.id === cid ? f(c) : c)) });
   const editTurn = (cid: string, tid: string, f: (t: Turn) => Turn) => editChat(cid, (c) => ({ ...c, turns: c.turns.map((t) => (t.id === tid ? f(t) : t)) }));

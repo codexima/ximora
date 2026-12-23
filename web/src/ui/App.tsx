@@ -9,7 +9,7 @@ import { Composer } from "./Composer";
 import { FeatureMap } from "./FeatureMap";
 import { ArtifactsPage, ProjectPage, ProjectsPage } from "./Projects";
 
-/** Bagian yang cuma ada di prototipe tidak ikut diunduh di web sungguhan. */
+/** Parts that only exist in the prototype aren't downloaded in the real client. */
 const PROTO = import.meta.env.MODE !== "nouride";
 const START = ["Bikin kalkulator buat bagi tagihan makan bareng", "Bersihin log lama di server", "Rencana liburan akhir tahun"];
 const onHash = (f: () => void) => { addEventListener("hashchange", f); return () => removeEventListener("hashchange", f); }, hash = () => location.hash;
@@ -64,7 +64,7 @@ function Door({ state, engine }: { state: "loading" | "gate" | "login" | "down";
   return (
     <div className="door"><Mark size={56} />
       {state === "loading" ? <p>Lagi nyambung ke Nouride…</p>
-        // Halamannya dimuat ulang utuh, karena cuma perpindahan halaman yang dibawa Access ke loginnya.
+        // A full page reload, because Access only takes page navigations to its login.
         : state === "gate" ? <><h1>Masuk lagi lewat Cloudflare</h1><p>Login Access-nya habis. Tulisan yang belum terkirim tetap tersimpan di perangkat ini.</p><div className="acts"><button type="button" className="main" onClick={() => { keepPlace(); location.reload(); }}>Masuk lagi</button></div></>
         : state === "login" ? <><h1>Masuk dulu ke Nouride</h1><p>PAIMON pakai login dashboard Nouride. Habis masuk, balik ke halaman ini.</p><div className="acts"><a className="chip solid" href="/dashboard/login" target="_blank" rel="noreferrer">Buka halaman masuk</a><button type="button" onClick={again}>Aku sudah masuk</button></div></>
         : <><h1>Nouride nggak menjawab</h1><p>Cek apakah VPS dan tunnel-nya nyala, atau internet di perangkat ini.</p><div className="acts"><button type="button" className="main" onClick={again}>Coba lagi</button></div></>}
@@ -103,7 +103,7 @@ function Home({ engine }: { engine: Engine }) {
 function Sidebar({ chats, engine, at, open, onHide }: { chats: Chat[]; engine: Engine; at: string; open: boolean; onHide(): void }) {
   const [q, setQ] = useState("");
   const { projects } = engine.get();
-  // Nouride mencari sampai ke isi obrolan yang belum dibuka; selama menunggu, yang sudah ada disaring di sini.
+  // Nouride searches inside chats that aren't open yet; while waiting, what is already here is filtered locally.
   const [hits, setHits] = useState<string[] | null>(null), term = q.trim().toLowerCase();
   useEffect(() => { setHits(null); if (!term) return; let on = true; const t = setTimeout(() => void engine.search(term).then((r) => { if (on) setHits(r); }), 300); return () => { on = false; clearTimeout(t); }; }, [term]);
   const found = [...chats].sort((a, b) => b.updatedAt - a.updatedAt).filter((c) => hits?.includes(c.id) || `${c.title} ${c.turns.map((t) => `${t.prompt} ${t.reply}`).join(" ")}`.toLowerCase().includes(term));

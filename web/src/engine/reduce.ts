@@ -1,7 +1,7 @@
 /**
- * Dari kejadian Nouride ke `Turn` yang digambar. Murni, tanpa jaringan, jadi gampang dites.
- * Riwayat (`/sessions/:id/turns`) dan aliran langsung (`/events/stream`) lewat `stepsOf` yang sama, supaya muat ulang
- * tidak mengubah apa yang sudah terlihat.
+ * From Nouride events to the `Turn` that gets drawn. Pure, without network access, so it is easy to test.
+ * History (`/sessions/:id/turns`) and the live stream (`/events/stream`) go through the same `stepsOf`, so a reload
+ * doesn't change what was already visible.
  */
 import type { Approval, Step, Turn } from "./types";
 import type { Row, WireApproval, WireStep, WireTurn } from "./wire";
@@ -16,13 +16,13 @@ function kindOf(name = "", like = ""): Step["kind"] {
   return "run";
 }
 
-/** `/artifacts/<agent>/<path>` pada langkah yang menulis halaman. */
+/** `/artifacts/<agent>/<path>` on a step that writes a page. */
 export function artifactOfPage(page?: string): { agent: string; path: string } | null {
   const m = /^\/artifacts\/([^/?#]+)\/([^?#]+)$/.exec(page ?? "");
   if (!m) return null;
   try { return { agent: decodeURIComponent(m[1]!), path: m[2]!.split("/").map(decodeURIComponent).join("/") }; } catch { return null; }
 }
-/** Satu artifact satu folder: `artifacts/<nama>/…`, selain itu filenya sendiri. */
+/** One artifact is one folder: `artifacts/<name>/…`, or else the file itself. */
 export function artifactId(agent: string, path: string) {
   const parts = path.split("/");
   return `${agent}:${parts[0] === "artifacts" && parts.length > 2 ? parts[1] : path}`;
@@ -39,7 +39,7 @@ export function stepsOf(list: WireStep[], ended: boolean): { steps: Step[]; stee
       if (s.callId) open.set(s.callId, { step, at: s.at });
     } else if (s.kind === "tool_done") {
       const was = s.callId ? open.get(s.callId) : undefined;
-      // `exit` itu perintah yang jalan dan menjawab tidak, bukan kegagalan alatnya.
+      // `exit` is a command that ran and answered no, not a failure of the tool.
       const failed = s.outcome ? !["ok", "exit"].includes(s.outcome) : !!s.error;
       if (was) { was.step.state = failed ? "fail" : "ok"; was.step.detail = s.text; was.step.ms = Math.max(0, s.at - was.at); open.delete(s.callId!); }
       else steps.push({ ...base, kind: kindOf(s.name), state: failed ? "fail" : "ok", ms: s.ms });
@@ -62,7 +62,7 @@ export function cardsOf(pages: string[]): { id: string; agent: string; path: str
 
 const STATUS: Record<string, Turn["status"]> = { running: "running", done: "done", failed: "failed", cancelled: "cancelled", interrupted: "interrupted" };
 
-/** Satu turn dari riwayat. */
+/** One turn from history. */
 export function turnOf(t: WireTurn, fileUrl: (path: string) => string): Turn {
   const { steps, steers, pages } = stepsOf(t.steps, t.status !== "running");
   const file = (f: NonNullable<WireTurn["attachments"]>[number]) => ({ name: f.name, bytes: f.bytes ?? 0, url: f.url && fileUrl(f.url) });
@@ -73,12 +73,12 @@ export function turnOf(t: WireTurn, fileUrl: (path: string) => string): Turn {
   };
 }
 
-/** Turn yang sedang jalan, disusun dari barisnya. Baris yang sama boleh datang dua kali (putar ulang, sambung lagi). */
+/** A running turn, assembled from its rows. The same row may arrive twice (replay, reconnect). */
 export class Live {
   private rows = new Map<number, WireStep>();
   private seq = 0;
   reply = ""; prompt = ""; messageId?: string; model = ""; startedAt = 0; endedAt?: number; error?: string; status: Turn["status"] = "running"; auto = false;
-  /** Kerja orang lain di chat yang sama (`via` pada awalnya): bukan bagian obrolannya. */
+  /** Someone else's work in the same chat (`via` at its start): not part of the conversation. */
   aside = false;
   readonly id: string;
   constructor(id: string) { this.id = id; }
@@ -95,7 +95,7 @@ export class Live {
         this.endedAt = row.at; this.error = d.error as string | undefined; this.model = String(d.model ?? "");
         if (d.prompt && !this.prompt) this.prompt = String(d.prompt);
         const whole = String(d.reply ?? "");
-        // Yang di baris akhir dipotong 4.000 huruf: pakai cuma kalau memang utuh.
+        // The reply in the last row is cut at 4,000 characters: use it only when it is complete.
         if (whole && (d.replyChars === undefined || Number(d.replyChars) === whole.length)) this.reply = whole;
       }
     } else if (row.kind === "reply") this.reply = this.reply.slice(0, Number(d.from)) + String(d.text);
