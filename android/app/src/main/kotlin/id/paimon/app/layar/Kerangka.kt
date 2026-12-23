@@ -2,32 +2,31 @@ package id.paimon.app.layar
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.material3.DrawerValue
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalDrawerSheet
-import androidx.compose.material3.ModalNavigationDrawer
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberDrawerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -45,19 +44,21 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import id.paimon.app.Pusat
 import id.paimon.app.R
 import id.paimon.app.Tempat
+import id.paimon.app.rupa.BarisPilih
 import id.paimon.app.rupa.Ikon
 import id.paimon.app.rupa.Lambang
 import id.paimon.app.rupa.LocalWarna
+import id.paimon.app.rupa.Tombol
 import id.paimon.app.rupa.TombolIkon
 import id.paimon.core.HalamanArtifact
 import id.paimon.core.SesiKawat
@@ -77,10 +78,10 @@ data class Tujuan(val jenis: String, val isi: List<String> = emptyList()) {
 }
 
 /** Pindah layar, dan mengabarkan kegagalan tanpa menutup layarnya. */
-class Pemandu(val tumpukan: SnapshotStateList<Tujuan>, val pusat: Pusat, private val kabar: SnackbarHostState, private val kerja: kotlinx.coroutines.CoroutineScope, val bukaMenu: () -> Unit) {
+class Pemandu(val tumpukan: SnapshotStateList<Tujuan>, val pusat: Pusat, private val kabar: SnackbarHostState, private val kerja: kotlinx.coroutines.CoroutineScope) {
     fun ke(t: Tujuan) { if (tumpukan.last() != t) tumpukan += t }
-    /** Dari menu: tumpukannya mulai lagi, supaya tombol kembali tidak menelusuri semua yang pernah dibuka. */
-    fun utama(t: Tujuan) { tumpukan.clear(); if (t.jenis != "beranda") tumpukan += Tujuan.beranda(); tumpukan += t }
+    /** Pindah tab: tumpukannya mulai lagi, dan tombol kembali pulang ke tab Obrolan sebelum keluar. */
+    fun utama(t: Tujuan) { val baru = listOf(Tujuan("obrolan-semua"), t).distinct(); if (tumpukan.toList() != baru) { tumpukan.clear(); tumpukan += baru } }
     fun ganti(t: Tujuan) { tumpukan[tumpukan.lastIndex] = t }
     fun kembali() { if (tumpukan.size > 1) tumpukan.removeAt(tumpukan.lastIndex) }
     fun coba(gagal: () -> Unit = {}, aksi: suspend () -> Unit) = kerja.launch { try { aksi() } catch (e: CancellationException) { throw e } catch (e: Exception) { gagal(); kabari(e.message ?: "Ada yang gagal. Coba lagi.") } }
@@ -92,24 +93,22 @@ private val PenyimpanTumpukan = Saver<SnapshotStateList<Tujuan>, ArrayList<Strin
     restore = { l -> mutableStateListOf<Tujuan>().apply { addAll(l.map { s -> s.split("\u0000").let { Tujuan(it[0], it.drop(1)) } }) } },
 )
 
+private val TAB = listOf(Triple("obrolan-semua", "Obrolan", R.drawable.ik_obrolan), Triple("daftar-proyek", "Proyek", R.drawable.ik_proyek), Triple("galeri", "Artifacts", R.drawable.ik_artifact))
+
+/** Tiga tab di bawah. Bar-nya hilang begitu masuk ke obrolan atau artifact, supaya kotak pesan dapat tempat paling bawah. */
 @Composable
 fun Kerangka(pusat: Pusat) {
-    val w = LocalWarna.current; val kerja = rememberCoroutineScope(); val laci = rememberDrawerState(DrawerValue.Closed); val kabar = remember { SnackbarHostState() }
-    val tumpukan = rememberSaveable(saver = PenyimpanTumpukan) { mutableStateListOf(Tujuan.beranda()) }
-    val pemandu = remember { Pemandu(tumpukan, pusat, kabar, kerja) { kerja.launch { laci.open() } } }
-    val simpanan = rememberSaveableStateHolder(); val kini = tumpukan.last()
+    val w = LocalWarna.current; val kerja = rememberCoroutineScope(); val kabar = remember { SnackbarHostState() }
+    val tumpukan = rememberSaveable(saver = PenyimpanTumpukan) { mutableStateListOf(Tujuan("obrolan-semua")) }
+    val pemandu = remember { Pemandu(tumpukan, pusat, kabar, kerja) }
+    val simpanan = rememberSaveableStateHolder(); val kini = tumpukan.last(); val diTab = TAB.any { it.first == kini.jenis }
     LifecycleResumeEffect(Unit) { pemandu.coba { pusat.rumah.segarkan() }; onPauseOrDispose {} }
-    LaunchedEffect(laci.isOpen) { if (laci.isOpen) pemandu.coba { pusat.rumah.segarkan() } }
+    LaunchedEffect(kini.jenis) { if (diTab) pemandu.coba { pusat.rumah.segarkan() } }
+    BackHandler(tumpukan.size > 1) { pemandu.kembali() }
 
-    ModalNavigationDrawer(
-        drawerState = laci, gesturesEnabled = kini.jenis != "artifact", scrimColor = w.tinta.copy(alpha = .45f),
-        drawerContent = { ModalDrawerSheet(Modifier.widthIn(max = 320.dp), drawerContainerColor = w.laci, drawerContentColor = w.laciTinta) { Laci(pemandu, kini) { t -> kerja.launch { laci.close() }; t?.let(pemandu::utama) } } },
-    ) {
-        Box(Modifier.fillMaxSize().background(w.latar).windowInsetsPadding(WindowInsets.safeDrawing)) {
-            BackHandler(tumpukan.size > 1) { pemandu.kembali() }
-            BackHandler(laci.isOpen) { kerja.launch { laci.close() } }
-            val kunci = "${tumpukan.size}|$kini"
-            simpanan.SaveableStateProvider(kunci) { Box(Modifier.align(Alignment.TopCenter).widthIn(max = 760.dp).fillMaxSize()) { when (kini.jenis) {
+    Column(Modifier.fillMaxSize().background(w.latar).windowInsetsPadding(WindowInsets.safeDrawing), horizontalAlignment = Alignment.CenterHorizontally) {
+        Box(Modifier.weight(1f).widthIn(max = 760.dp).fillMaxWidth()) {
+            simpanan.SaveableStateProvider("${tumpukan.size}|$kini") { Box(Modifier.fillMaxSize()) { when (kini.jenis) {
                 "obrolan" -> LayarObrolan(pemandu, kini.tempat)
                 "proyek" -> LayarProyek(pemandu, kini.isi[0])
                 "daftar-proyek" -> DaftarProyek(pemandu)
@@ -118,41 +117,39 @@ fun Kerangka(pusat: Pusat) {
                 "artifact" -> LayarArtifact(pemandu, HalamanArtifact(kini.isi[0], kini.isi[1]), kini.isi[2], if (kini.isi.size > 3) Tujuan("obrolan", kini.isi.drop(3)).tempat else null)
                 "sambungan" -> Sambungan(pemandu)
                 "tes" -> LayarUji(pemandu)
-                else -> Beranda(pemandu, kini.isi.firstOrNull())
+                "beranda" -> Beranda(pemandu, kini.isi.firstOrNull())
+                else -> DaftarObrolan(pemandu)
             } } }
-            SnackbarHost(kabar, Modifier.align(Alignment.BottomCenter).padding(bottom = 84.dp))
+            SnackbarHost(kabar, Modifier.align(Alignment.BottomCenter).padding(bottom = if (diTab) 8.dp else 84.dp))
         }
+        if (diTab) NavigationBar(containerColor = w.latar, tonalElevation = 0.dp, windowInsets = WindowInsets(0, 0, 0, 0)) { TAB.forEach { (jenis, nama, ikon) ->
+            NavigationBarItem(kini.jenis == jenis, { pemandu.utama(Tujuan(jenis)) }, { Icon(painterResource(ikon), null, Modifier.size(23.dp)) }, label = { Text(nama) }, colors = NavigationBarItemDefaults.colors(selectedIconColor = w.diAksen, selectedTextColor = w.tinta, indicatorColor = w.aksen, unselectedIconColor = w.redup, unselectedTextColor = w.redup))
+        } }
     }
 }
 
-/** Menu samping: tempat-tempat utama di atas, obrolan terbaru di bawahnya. */
+/** Tab pertama: mulai yang baru, atau lanjutkan yang lama. */
 @Composable
-private fun Laci(p: Pemandu, kini: Tujuan, pilih: (Tujuan?) -> Unit) {
+private fun DaftarObrolan(p: Pemandu) {
     val w = LocalWarna.current; val isi by p.pusat.rumah.isi.collectAsStateWithLifecycle(); val gaya = MaterialTheme.typography
-    var cari by remember { mutableStateOf("") }; var ketemu by remember { mutableStateOf<List<SesiKawat>?>(null) }
+    var cari by rememberSaveable { mutableStateOf("") }; var ketemu by remember { mutableStateOf<List<SesiKawat>?>(null) }
+    // Nouride mencari di judul dan pertanyaan pertama; selama menunggu, yang sudah ada disaring di sini.
     LaunchedEffect(cari) { ketemu = null; if (cari.isBlank()) return@LaunchedEffect; delay(300); try { ketemu = p.pusat.rumah.cari(cari) } catch (e: CancellationException) { throw e } catch (e: Exception) { p.kabari(e.message ?: "Pencariannya gagal.") } }
-    @Composable fun Baris(teks: String, ikon: Int, pilihan: Boolean = false, klik: () -> Unit) = Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(if (pilihan) w.laciPilih else w.laci).clickable(role = Role.Button, onClick = klik).heightIn(min = 48.dp).padding(horizontal = 14.dp), Arrangement.spacedBy(14.dp), Alignment.CenterVertically) { Ikon(ikon, warna = w.laciTinta); Text(teks, style = gaya.titleSmall) }
-    Column(Modifier.fillMaxHeight().padding(horizontal = 12.dp, vertical = 8.dp), Arrangement.spacedBy(2.dp)) {
-        Row(Modifier.fillMaxWidth().padding(start = 8.dp, bottom = 6.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) { Lambang(badan = w.laciTinta); Text("PAIMON", Modifier.weight(1f), style = gaya.titleLarge); TombolIkon(R.drawable.ik_tutup, "Tutup menu", warna = w.laciTinta) { pilih(null) } }
-        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(androidx.compose.ui.graphics.Color(0xFFFF8FAB)).clickable(role = Role.Button) { pilih(Tujuan.beranda()) }.heightIn(min = 48.dp).padding(horizontal = 14.dp), Arrangement.spacedBy(14.dp), Alignment.CenterVertically) { val t = androidx.compose.ui.graphics.Color(0xFF33061A); Ikon(R.drawable.ik_tulis, warna = t); Text("Obrolan baru", color = t, style = gaya.titleSmall) }
-        Baris("Proyek", R.drawable.ik_proyek, kini.jenis == "daftar-proyek" || kini.jenis == "proyek") { pilih(Tujuan("daftar-proyek")) }
-        Baris("Artifacts", R.drawable.ik_artifact, kini.jenis == "galeri") { pilih(Tujuan("galeri")) }
-        Row(Modifier.fillMaxWidth().padding(vertical = 6.dp).clip(RoundedCornerShape(12.dp)).background(w.laciPilih).heightIn(min = 48.dp).padding(horizontal = 14.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
-            Ikon(R.drawable.ik_cari, warna = w.laciRedup, ukuran = 18.dp)
-            BasicTextField(cari, { cari = it }, Modifier.weight(1f).semantics { contentDescription = "Cari obrolan" }, singleLine = true, textStyle = gaya.bodyMedium.copy(color = w.laciTinta), cursorBrush = SolidColor(w.laciTinta), decorationBox = { d -> Box { if (cari.isEmpty()) Text("Cari obrolan", color = w.laciRedup, style = gaya.bodyMedium); d() } })
-        }
-        val daftar = ketemu ?: if (cari.isBlank()) isi.obrolan else isi.obrolan.filter { it.title.orEmpty().contains(cari.trim(), true) }
-        LazyColumn(Modifier.weight(1f).testTag("daftar-obrolan")) {
-            if (daftar.isEmpty()) item { Text(if (cari.isBlank()) (if (isi.siap) "Belum ada obrolan." else "Lagi diambil…") else "Nggak ada yang cocok.", Modifier.padding(14.dp), color = w.laciRedup, style = gaya.bodySmall) }
-            items(daftar, key = { it.id }) { s ->
-                val dipilih = kini.jenis == "obrolan" && kini.isi[0] == s.id
-                Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(if (dipilih) w.laciPilih else w.laci).clickable(role = Role.Button) { pilih(Tujuan.obrolan(Tempat.dari(s))) }.heightIn(min = 52.dp).padding(horizontal = 14.dp, vertical = 7.dp), Arrangement.Center) {
-                    Text(s.title ?: "Obrolan baru", maxLines = 1, overflow = TextOverflow.Ellipsis, style = gaya.bodyMedium)
-                    Text(if (s.running) "Lagi kerja" else listOfNotNull(isi.namaProyek(s.agentId), lalu(s.updatedAt)).joinToString(", "), maxLines = 1, overflow = TextOverflow.Ellipsis, color = w.laciRedup, style = gaya.bodySmall)
-                }
+    Column(Modifier.fillMaxSize()) {
+        Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp, top = 6.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) { Lambang(); Text("PAIMON", Modifier.weight(1f).semantics { heading() }, style = gaya.titleLarge); TombolIkon(R.drawable.ik_sambungan, "Sambungan") { p.ke(Tujuan("sambungan")) } }
+        Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), Arrangement.spacedBy(10.dp)) {
+            Tombol("Obrolan baru", Modifier.fillMaxWidth(), utama = true, ikon = R.drawable.ik_tulis) { p.ke(Tujuan.beranda()) }
+            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(w.petak).heightIn(min = 48.dp).padding(start = 16.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
+                Ikon(R.drawable.ik_cari, warna = w.redup, ukuran = 18.dp)
+                BasicTextField(cari, { cari = it }, Modifier.weight(1f).testTag("cari").semantics { contentDescription = "Cari obrolan" }, singleLine = true, textStyle = gaya.bodyLarge.copy(color = w.tinta), cursorBrush = SolidColor(w.aksen), decorationBox = { d -> Box { if (cari.isEmpty()) Text("Cari obrolan", color = w.redup, style = gaya.bodyLarge); d() } })
+                if (cari.isNotEmpty()) TombolIkon(R.drawable.ik_tutup, "Kosongkan pencarian") { cari = "" }
             }
         }
-        Baris("Sambungan", R.drawable.ik_sambungan, kini.jenis == "sambungan") { pilih(Tujuan("sambungan")) }
+        val daftar = ketemu ?: if (cari.isBlank()) isi.obrolan else isi.obrolan.filter { it.title.orEmpty().contains(cari.trim(), true) }
+        LazyColumn(Modifier.weight(1f).padding(horizontal = 8.dp).testTag("daftar-obrolan")) {
+            if (daftar.isEmpty()) item { Text(if (cari.isBlank()) (if (isi.siap) "Belum ada obrolan. Mulai yang pertama dari tombol di atas." else "Lagi diambil…") else "Nggak ada yang cocok.", Modifier.padding(12.dp), color = w.redup, style = gaya.bodyMedium) }
+            items(daftar, key = { it.id }) { s -> BarisPilih(s.title ?: "Obrolan baru", if (s.running) "Lagi kerja" else listOfNotNull(isi.namaProyek(s.agentId), lalu(s.updatedAt)).joinToString(", "), benih = s.agentId.takeIf { isi.namaProyek(it) != null } ?: "paimon") { p.ke(Tujuan.obrolan(Tempat.dari(s))) } }
+        }
     }
 }
 

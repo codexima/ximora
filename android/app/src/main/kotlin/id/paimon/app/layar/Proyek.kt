@@ -8,11 +8,13 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -57,7 +59,7 @@ import id.paimon.core.KartuArtifact
 fun DaftarProyek(p: Pemandu) {
     val isi by p.pusat.rumah.isi.collectAsStateWithLifecycle(); val w = LocalWarna.current
     Column(Modifier.fillMaxSize()) {
-        Kepala("Proyek", { TombolIkon(R.drawable.ik_menu, "Buka menu") { p.bukaMenu() } }) { TombolIkon(R.drawable.ik_tambah, "Bikin proyek") { p.ke(Tujuan("proyek-baru")) } }
+        Kepala("Proyek", { Spacer(Modifier.width(8.dp)) }) { TombolIkon(R.drawable.ik_tambah, "Bikin proyek") { p.ke(Tujuan("proyek-baru")) } }
         LazyColumn(Modifier.fillMaxSize().padding(horizontal = 8.dp).testTag("daftar-proyek")) {
             items(isi.proyek, key = { it.id }) { x -> BarisPilih(x.nama, listOf(x.keterangan, "${isi.obrolanDi(x.id).size} obrolan").filter { it.isNotEmpty() }.joinToString("\n"), benih = x.id) { p.ke(Tujuan.proyek(x.id)) } }
             item { Column(Modifier.padding(8.dp), Arrangement.spacedBy(12.dp)) { if (isi.siap && isi.proyek.isEmpty()) Text("Satu proyek menampung obrolan, file, dan instruksinya sendiri.", color = w.redup); Tombol("Bikin proyek", ikon = R.drawable.ik_tambah) { p.ke(Tujuan("proyek-baru")) } } }
@@ -122,7 +124,7 @@ fun Galeri(p: Pemandu) {
     val rumah by p.pusat.rumah.isi.collectAsStateWithLifecycle(); var siap by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { p.coba({ siap = true }) { if (!p.pusat.rumah.isi.value.siap) p.pusat.rumah.segarkan(); p.pusat.rumah.muatArtifact(); siap = true } }
     Column(Modifier.fillMaxSize()) {
-        Kepala("Artifacts", { TombolIkon(R.drawable.ik_menu, "Buka menu") { p.bukaMenu() } })
+        Kepala("Artifacts", { Spacer(Modifier.width(8.dp)) })
         LazyColumn(Modifier.fillMaxSize().padding(horizontal = 8.dp).testTag("galeri")) {
             items(rumah.artifact, key = { it.halaman.id }) { KartuGaleri(p, it, rumah.namaProyek(it.halaman.agent)) }
             if (rumah.artifact.isEmpty()) item { Text(if (siap) "Belum ada artifact. Minta agent bikin sesuatu di obrolan, nanti kumpul di sini." else "Lagi diambil…", Modifier.padding(8.dp), color = LocalWarna.current.redup) }

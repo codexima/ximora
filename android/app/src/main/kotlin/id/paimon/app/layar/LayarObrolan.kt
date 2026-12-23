@@ -84,11 +84,11 @@ fun LayarObrolan(p: Pemandu, t: Tempat) {
 
     Column(Modifier.fillMaxSize()) {
         val sesi = rumah.obrolan.find { it.id == t.sesi }; var menu by remember { mutableStateOf(false) }; var yakin by remember { mutableStateOf(false) }
-        Kepala(sesi?.title ?: "Obrolan baru", { TombolIkon(R.drawable.ik_menu, "Buka menu") { p.bukaMenu() } }, rumah.namaProyek(t.agent)) {
+        Kepala(sesi?.title ?: "Obrolan baru", { TombolIkon(R.drawable.ik_kembali, "Kembali") { p.kembali() } }, rumah.namaProyek(t.agent)) {
             rumah.proyek.find { it.id == t.agent }?.let { TombolIkon(R.drawable.ik_proyek, "Buka proyek ${it.nama}") { p.ke(Tujuan.proyek(it.id)) } }
             Box { TombolIkon(R.drawable.ik_lainnya, "Pilihan lain") { menu = true }; DropdownMenu(menu, { menu = false }, containerColor = w.angkat) { DropdownMenuItem({ Text("Hapus obrolan") }, { menu = false; yakin = true }) } }
         }
-        if (yakin) AlertDialog({ yakin = false }, { Tombol("Hapus", utama = true) { yakin = false; p.coba { p.pusat.rumah.hapus(t.sesi); p.utama(Tujuan.beranda()) } } }, dismissButton = { Tombol("Batal") { yakin = false } }, title = { Text("Hapus obrolan ini?") }, text = { Text("Isinya hilang dari Nouride juga, dan nggak bisa dibalikin.") })
+        if (yakin) AlertDialog({ yakin = false }, { Tombol("Hapus", utama = true) { yakin = false; p.coba { p.pusat.rumah.hapus(t.sesi); p.kembali() } } }, dismissButton = { Tombol("Batal") { yakin = false } }, title = { Text("Hapus obrolan ini?") }, text = { Text("Isinya hilang dari Nouride juga, dan nggak bisa dibalikin.") })
         if (!layar.nyambung && layar.pesan != null) Text("Lagi nyambung lagi. Yang sudah ada tetap bisa dibaca.", Modifier.fillMaxWidth().background(w.petak).padding(horizontal = 16.dp, vertical = 10.dp).semantics { liveRegion = LiveRegionMode.Polite }, style = MaterialTheme.typography.bodySmall)
         LazyColumn(Modifier.weight(1f).fillMaxWidth().testTag("isi-obrolan"), gulung, contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(24.dp)) {
             if (layar.giliran.isEmpty()) item { Text("Lagi dibuka…", color = w.redup) }
@@ -136,7 +136,7 @@ private fun KartuIzin(i: IzinAlat, hidup: Boolean, jawab: (Putusan) -> Unit) {
         if (i.isi.isNotEmpty()) SelectionContainer { Text(i.isi, Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(w.petak).horizontalScroll(rememberScrollState()).padding(12.dp).widthIn(min = 200.dp), style = gaya.bodySmall.copy(fontFamily = FontFamily.Monospace)) }
         when {
             i.putusan != null -> Text(when (i.putusan!!) { Putusan.Sekali -> "Kamu izinkan sekali"; Putusan.Seterusnya -> "Kamu izinkan seterusnya"; Putusan.Tolak -> "Kamu tolak" }, color = w.redup, style = gaya.bodyMedium)
-            hidup -> FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) { Tombol("Izinkan sekali", utama = true) { jawab(Putusan.Sekali) }; if (i.bisaSeterusnya) Tombol("Izinkan seterusnya") { jawab(Putusan.Seterusnya) }; Tombol("Tolak") { jawab(Putusan.Tolak) } }
+            hidup -> FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) { Tombol("Sekali ini", utama = true) { jawab(Putusan.Sekali) }; if (i.bisaSeterusnya) Tombol("Selalu") { jawab(Putusan.Seterusnya) }; Tombol("Tolak") { jawab(Putusan.Tolak) } }
             else -> Text("Sudah lewat", color = w.redup, style = gaya.bodyMedium)
         }
     }

@@ -47,7 +47,7 @@ private val CONTOH = listOf("Bikin kalkulator patungan makan", "Hapus log bulan 
 fun Beranda(p: Pemandu, proyekAwal: String?) {
     val isi by p.pusat.rumah.isi.collectAsStateWithLifecycle(); var proyek by rememberSaveable { mutableStateOf(proyekAwal) }; val w = LocalWarna.current
     Column(Modifier.fillMaxSize()) {
-        Kepala("", { if (proyekAwal == null) TombolIkon(R.drawable.ik_menu, "Buka menu") { p.bukaMenu() } else TombolIkon(R.drawable.ik_kembali, "Kembali") { p.kembali() } })
+        Kepala("", { TombolIkon(R.drawable.ik_kembali, "Kembali") { p.kembali() } })
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp), Arrangement.spacedBy(12.dp)) {
             Tegel(proyek ?: "paimon", Modifier.fillMaxWidth().height(112.dp).clip(RoundedCornerShape(24.dp)), 56.dp)
             Spacer(Modifier.height(4.dp))

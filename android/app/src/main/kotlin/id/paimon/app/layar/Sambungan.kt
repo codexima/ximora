@@ -24,7 +24,7 @@ import id.paimon.app.rupa.TombolIkon
 fun Sambungan(p: Pemandu) {
     val w = LocalWarna.current; val gaya = MaterialTheme.typography; val mesin = remember { WebView.getCurrentWebViewPackage()?.let { "${it.packageName} ${it.versionName}" } ?: "WebView nggak ketemu" }
     Column(Modifier.fillMaxSize()) {
-        Kepala("Sambungan", { TombolIkon(R.drawable.ik_menu, "Buka menu") { p.bukaMenu() } })
+        Kepala("Sambungan", { TombolIkon(R.drawable.ik_kembali, "Kembali") { p.kembali() } })
         Column(Modifier.verticalScroll(rememberScrollState()).padding(16.dp), Arrangement.spacedBy(12.dp)) {
             Text("Server tiruan di HP ini", style = gaya.titleLarge)
             Text("Semua obrolan, proyek, dan artifact di sini contoh. Belum ada yang dikirim ke Nouride di VPS atau ke internet, dan isinya mulai lagi tiap app-nya dimatikan.", style = gaya.bodyLarge)
