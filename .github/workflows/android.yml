@@ -64,7 +64,10 @@ jobs:
             sleep 5
           done
           for s in window_animation_scale transition_animation_scale animator_duration_scale; do adb shell settings put global $s 0; done
-      - run: ./gradlew :app:connectedDebugAndroidTest --stacktrace
+      - run: ./gradlew :app:connectedDebugAndroidTest
+      - name: Hasil tiap tes
+        if: always()
+        run: find app/build/outputs/androidTest-results -name '*.xml' -exec cat {} + | grep -E '<testcase|<failure|^(java|kotlin|androidx|org.junit)|at id\.paimon' | cut -c1-900 || true
       - if: always()
         uses: actions/upload-artifact@v7
         with: { name: layar, path: "android/app/build/outputs/connected_android_test_additional_output/**\nandroid/app/build/reports/androidTests/**", retention-days: 14 }
