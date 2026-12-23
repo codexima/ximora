@@ -1,10 +1,10 @@
 /** Sample data. Every name, number and conversation is made up. */
 import { EFFORTS, MODELS, type State, type Turn } from "./types";
 import menu from "../samples/menu-index.html?raw";
-import rekap from "../samples/menu-recap.html?raw";
-import anggaran from "../samples/budget.html?raw";
+import recap from "../samples/menu-recap.html?raw";
+import budget from "../samples/budget.html?raw";
 import hangul from "../samples/hangul.html?raw";
-import kerangka from "../samples/outline.html?raw";
+import outline from "../samples/outline.html?raw";
 
 const MIN = 60_000, HOUR = 60 * MIN, DAY = 24 * HOUR;
 
@@ -41,13 +41,13 @@ export function seed(now = Date.now()): State {
         id: "menu-warung", projectId: "warung", chatId: "c-menu", name: "Menu Warung Mbok Sri", kind: "Aplikasi kecil", updatedAt: now - 25 * MIN,
         versions: [
           { n: 1, at: now - 60 * MIN, by: "agent", note: "Halaman menu", pages: [{ path: "index.html", title: "Menu", html: menu.replace('<a href="rekap.html">Lihat rekap</a>', "<span>Pesananmu</span>") }] },
-          { n: 2, at: now - 25 * MIN, by: "agent", note: "Tambah halaman rekap", pages: [{ path: "index.html", title: "Menu", html: menu }, { path: "rekap.html", title: "Rekap jualan", html: rekap }] },
+          { n: 2, at: now - 25 * MIN, by: "agent", note: "Tambah halaman rekap", pages: [{ path: "index.html", title: "Menu", html: menu }, { path: "rekap.html", title: "Rekap jualan", html: recap }] },
         ],
         sources: { file: "data/nota-dua-minggu.csv", rows: 794, figures: [{ name: "Total jualan", result: "Rp 6.348.000", how: "SELECT SUM(total) FROM nota" }, { name: "Rata-rata per nota", result: "Rp 20.346", how: "Total jualan ÷ jumlah nota\n= 6.348.000 ÷ 312\n= 20.346,2" }] },
       },
-      { id: "kerangka-metode", projectId: "paper", chatId: "c-paper", name: "Kerangka bab metode", kind: "Dokumen", updatedAt: now - 1.2 * DAY, versions: [{ n: 1, at: now - 1.2 * DAY, by: "agent", note: "Kerangka pertama", pages: [{ path: "index.html", title: "Kerangka", html: kerangka }] }] },
+      { id: "kerangka-metode", projectId: "paper", chatId: "c-paper", name: "Kerangka bab metode", kind: "Dokumen", updatedAt: now - 1.2 * DAY, versions: [{ n: 1, at: now - 1.2 * DAY, by: "agent", note: "Kerangka pertama", pages: [{ path: "index.html", title: "Kerangka", html: outline }] }] },
       { id: "kartu-hangul", projectId: "korea", chatId: "c-korea", name: "Kartu hafalan hangul", kind: "Permainan", updatedAt: now - 3 * DAY, versions: [{ n: 1, at: now - 3 * DAY, by: "agent", note: "Enam kartu pertama", pages: [{ path: "index.html", title: "Kartu", html: hangul }] }] },
-      { id: "anggaran", projectId: null, chatId: "c-anggaran", name: "Anggaran bulanan", kind: "Kalkulator", updatedAt: now - 5 * DAY, versions: [{ n: 1, at: now - 5 * DAY, by: "agent", note: "Versi pertama", pages: [{ path: "index.html", title: "Anggaran", html: anggaran }] }] },
+      { id: "anggaran", projectId: null, chatId: "c-anggaran", name: "Anggaran bulanan", kind: "Kalkulator", updatedAt: now - 5 * DAY, versions: [{ n: 1, at: now - 5 * DAY, by: "agent", note: "Versi pertama", pages: [{ path: "index.html", title: "Anggaran", html: budget }] }] },
     ],
     chats: [
       {

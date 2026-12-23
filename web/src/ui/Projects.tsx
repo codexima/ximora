@@ -23,7 +23,7 @@ export function ArtifactsPage({ engine }: { engine: Engine }) {
   useEffect(() => engine.openGallery(), []);
   const list = artifacts.filter((a) => `${a.name} ${a.kind} ${projects.find((p) => p.id === a.projectId)?.name ?? ""}`.toLowerCase().includes(q.toLowerCase())).sort((a, b) => (b.updatedAt ?? 0) - (a.updatedAt ?? 0));
   return (
-    <div className="page"><div className="head"><h1>Artifacts</h1><input id="cari-artifact" type="search" placeholder="Cari artifact" aria-label="Cari artifact" value={q} onInput={(e) => setQ(e.currentTarget.value)} /></div>
+    <div className="page"><div className="head"><h1>Artifacts</h1><input id="search-artifacts" type="search" placeholder="Cari artifact" aria-label="Cari artifact" value={q} onInput={(e) => setQ(e.currentTarget.value)} /></div>
       {list.length ? <Gallery list={list} projects={projects} /> : <p className="empty">{q ? `Nggak ada artifact yang cocok dengan “${q}”.` : "Belum ada artifact. Minta agent bikin sesuatu di obrolan, nanti kumpul di sini."}</p>}</div>
   );
 }
@@ -45,11 +45,11 @@ function ProjectForm({ engine, onDone }: { engine: Engine; onDone(id?: string): 
   const { models, main } = engine.get(), list = models[""] ?? [], model = picked ?? main.model;
   return (
     <form className="form" onSubmit={(e) => { e.preventDefault(); if (!name.trim() || busy) return; setBusy(true); void engine.createProject({ name: name.trim(), about: about.trim(), instructions, model, exec }).then((id) => { setBusy(false); if (id) onDone(id); }); }}>
-      <label htmlFor="proyek-nama">Nama proyek</label><input id="proyek-nama" ref={focus} required maxLength={60} value={name} onInput={(e) => setName(e.currentTarget.value)} />
-      <label htmlFor="proyek-tentang">Buat apa</label><input id="proyek-tentang" maxLength={150} value={about} onInput={(e) => setAbout(e.currentTarget.value)} />
-      <label htmlFor="proyek-instruksi">Instruksi</label><textarea id="proyek-instruksi" rows={4} placeholder="Gaya bahasa, aturan, dan hal yang harus selalu diingat" value={instructions} onInput={(e) => setIns(e.currentTarget.value)} />
-      <label htmlFor="proyek-model">Model</label><select id="proyek-model" value={model} onInput={(e) => setModel(e.currentTarget.value)}>{!list.some((m) => m.id === model) && <option value={model}>{model || "Bawaan"}</option>}{list.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}</select>
-      <label className="tick" htmlFor="proyek-perintah"><input id="proyek-perintah" type="checkbox" checked={exec} onChange={(e) => setExec(e.currentTarget.checked)} />Boleh jalanin perintah di VPS, tapi tetap minta izin dulu</label>
+      <label htmlFor="project-name">Nama proyek</label><input id="project-name" ref={focus} required maxLength={60} value={name} onInput={(e) => setName(e.currentTarget.value)} />
+      <label htmlFor="project-about">Buat apa</label><input id="project-about" maxLength={150} value={about} onInput={(e) => setAbout(e.currentTarget.value)} />
+      <label htmlFor="project-instructions">Instruksi</label><textarea id="project-instructions" rows={4} placeholder="Gaya bahasa, aturan, dan hal yang harus selalu diingat" value={instructions} onInput={(e) => setIns(e.currentTarget.value)} />
+      <label htmlFor="project-model">Model</label><select id="project-model" value={model} onInput={(e) => setModel(e.currentTarget.value)}>{!list.some((m) => m.id === model) && <option value={model}>{model || "Bawaan"}</option>}{list.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}</select>
+      <label className="tick" htmlFor="project-commands"><input id="project-commands" type="checkbox" checked={exec} onChange={(e) => setExec(e.currentTarget.checked)} />Boleh jalanin perintah di VPS, tapi tetap minta izin dulu</label>
       <div className="acts"><button type="submit" className="main" disabled={!name.trim() || busy}>{busy ? "Lagi dibikin…" : "Bikin proyek"}</button><button type="button" onClick={() => onDone()}>Batal</button></div>
     </form>
   );
@@ -84,12 +84,12 @@ export function ProjectPage({ engine, project: p }: { engine: Engine; project: P
             {made.length ? <Gallery list={made} /> : <p className="empty">Yang dibikin di proyek ini bakal kumpul di sini.</p>}
           </div>
           <aside>
-            <Editable id="ubah-instruksi" title="Instruksi" value={p.instructions} empty="Belum ada. Tulis gaya bahasa dan aturan proyeknya." onSave={(v) => engine.updateProject(p.id, { instructions: v })} />
+            <Editable id="edit-instructions" title="Instruksi" value={p.instructions} empty="Belum ada. Tulis gaya bahasa dan aturan proyeknya." onSave={(v) => engine.updateProject(p.id, { instructions: v })} />
             <section><div className="head"><h2>File</h2><button type="button" className="link" onClick={() => pick.current?.click()}><FileUp size={16} />Tambah</button></div>
               <input ref={pick} type="file" multiple hidden onChange={(e) => { engine.addFiles(p.id, [...(e.currentTarget.files ?? [])].map((f) => ({ name: f.name, bytes: f.size, file: f }))); e.currentTarget.value = ""; }} />
               {p.files.length ? <ul className="files">{p.files.map((f) => <li key={f.name}><FileText size={18} /><span>{f.name}<small>{size(f.bytes)}{f.status === "indexed" ? "" : ", disimpan tapi isinya nggak dibaca"}</small></span><button type="button" className="icon small" aria-label={`Hapus ${f.name}`} title="Hapus" onClick={() => engine.removeFile(p.id, f.name)}><Trash2 size={16} /></button></li>)}</ul> : <p className="text empty">Belum ada file.</p>}
               <p className="fine">Agent nyari bagian yang cocok, bukan baca semuanya tiap kali.</p></section>
-            <Editable id="ubah-catatan" title="Catatan agent" value={p.notes} empty="Agent bakal nulis sendiri di sini, dalam bahasa Inggris." onSave={(v) => engine.setNotes(p.id, v)} note="Khusus proyek ini." />
+            <Editable id="edit-notes" title="Catatan agent" value={p.notes} empty="Agent bakal nulis sendiri di sini, dalam bahasa Inggris." onSave={(v) => engine.setNotes(p.id, v)} note="Khusus proyek ini." />
             <section><div className="head"><h2>Ingatan obrolan</h2></div><p className="text">Masih nyampur: agent bisa ingat obrolanmu dari proyek lain.</p><p><Missing>Pemisahnya belum ada di Nouride</Missing></p></section>
           </aside>
         </div>

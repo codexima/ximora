@@ -96,7 +96,7 @@ const part = (id: string) => encodeURIComponent(id).replace(/--/g, "%2D%2D");
 export const go = (to: string, artifact?: string) => { location.hash = part(to) + (artifact ? `--${part(artifact)}` : ""); };
 export const route = (hash: string) => { const read = (x?: string) => { try { return decodeURIComponent(x ?? ""); } catch { return ""; } }; const [a, b] = hash.replace(/^#/, "").split("--"); return { at: read(a), openId: b ? read(b) : undefined }; };
 
-const PLACE = "paimon-tempat";
+const PLACE = "paimon-place";
 /** The hash in the address is lost when passing the Access login, so the last place is stored first. */
 export const keepPlace = () => { try { sessionStorage.setItem(PLACE, location.hash); } catch { /* that's fine */ } };
 export const backToPlace = () => { try { const was = sessionStorage.getItem(PLACE); sessionStorage.removeItem(PLACE); if (was && !location.hash) location.replace(was); } catch { /* that's fine */ } };

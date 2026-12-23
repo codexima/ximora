@@ -9,7 +9,7 @@ li span{flex:1}li small{display:block;color:var(--mute)}button{width:48px;height
 output{position:fixed;inset:auto 0 0;padding:18px 20px calc(18px + env(safe-area-inset-bottom));background:var(--tint);font-weight:600}
 </style></head><body><h1>Warung Mbok Sri</h1><p>Ketuk + buat menghitung total.</p><ul id="m"></ul><output id="t"></output>
 <script>
-const isi=[['Soto ayam',17000],['Nasi rames',20000],['Mendoan',3000],['Wedang jahe',7000]],n=isi.map(()=>0),rp=x=>'Rp '+x.toLocaleString('id-ID');
-const gambar=()=>{t.textContent='Total '+rp(isi.reduce((a,[,h],i)=>a+h*n[i],0));m.querySelectorAll('small').forEach((e,i)=>e.textContent=rp(isi[i][1])+(n[i]?', '+n[i]+' porsi':''))};
-isi.forEach(([nama],i)=>{const li=document.createElement('li'),s=document.createElement('span'),b=document.createElement('button');s.textContent=nama;s.append(document.createElement('small'));b.textContent='+';b.ariaLabel='Tambah '+nama;b.onclick=()=>{n[i]++;gambar()};li.append(s,b);m.append(li)});gambar();
+const items=[['Soto ayam',17000],['Nasi rames',20000],['Mendoan',3000],['Wedang jahe',7000]],n=items.map(()=>0),rp=x=>'Rp '+x.toLocaleString('id-ID');
+const draw=()=>{t.textContent='Total '+rp(items.reduce((a,[,h],i)=>a+h*n[i],0));m.querySelectorAll('small').forEach((e,i)=>e.textContent=rp(items[i][1])+(n[i]?', '+n[i]+' porsi':''))};
+items.forEach(([name],i)=>{const li=document.createElement('li'),s=document.createElement('span'),b=document.createElement('button');s.textContent=name;s.append(document.createElement('small'));b.textContent='+';b.ariaLabel='Tambah '+name;b.onclick=()=>{n[i]++;draw()};li.append(s,b);m.append(li)});draw();
 </script></body></html>

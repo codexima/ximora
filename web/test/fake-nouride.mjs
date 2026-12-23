@@ -11,7 +11,7 @@ import { createHash } from "node:crypto";
 import { join, extname, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 
-const PORT = Number(process.env.PORT ?? 4180), here = dirname(fileURLToPath(import.meta.url)), DIST = join(here, "../dist-nouride"), GATE = process.env.GERBANG === "1", LOGIN = `http://127.0.0.1:${PORT + 1}`;
+const PORT = Number(process.env.PORT ?? 4180), here = dirname(fileURLToPath(import.meta.url)), DIST = join(here, "../dist-nouride"), GATE = process.env.GATE === "1", LOGIN = `http://127.0.0.1:${PORT + 1}`;
 let epoch = "e1", access = 1, session = 1;
 const sha = (s) => createHash("sha256").update(s).digest("hex"), sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 /** The content policy that the file server on the VPS sets, read from the real file so the tests use what gets deployed. */
@@ -20,10 +20,10 @@ const events = [], watchers = new Set(), turns = [], sessions = [], approvals = 
 let seq = 100, n = 0;
 const agents = [{ id: "nouva", displayName: "Nouva", headline: "Agent utama" }, { id: "warung", displayName: "Warung Mbok Sri", headline: "Menu dan jualan" }].map((a) => ({ ...a, enabled: true, provider: "ocgo", model: "deepseek-v4-pro", effort: null }));
 const packs = { nouva: { "SOUL.md": "utama", "MEMORY.md": "" }, warung: { "SOUL.md": "Harga selalu rupiah.", "MEMORY.md": "# Memory\nPrices in rupiah." } };
-const files = { warung: { "artifacts/menu/index.html": page("Menu", "<h1 data-mid='aaaaaa' data-label='Judul'>Warung Mbok Sri</h1><p data-mid='bbbbbb'>Buka tiap hari</p><a href='rekap.html'>rekap</a><p id=js></p><script>js.textContent='skrip jalan'</script>"), "artifacts/menu/rekap.html": page("Rekap", "<h1 data-mid='cccccc'>Rekap</h1>"), "artifacts/menu/catatan.md": "# Catatan\n\nIsi **lama**.", 'artifacts/hidup/index.html': page("Hidup", "<link rel='stylesheet' href='gaya.css'><h1 data-mid='eeeeee'>Hidup</h1><img id='g' src='titik.svg'><script src='satu.js'></script><script type='module' src='dua.mjs'></script><script>fetch('data.json').then(r=>r.json()).then(d=>{window.ambil=d.n})</script>"),
-  "artifacts/hidup/gaya.css": "h1{color:rgb(1,2,3)}", "artifacts/hidup/titik.svg": "<svg xmlns='http://www.w3.org/2000/svg' width='9' height='9'></svg>", "artifacts/hidup/satu.js": "window.satu=1", "artifacts/hidup/dua.mjs": "window.dua=2", "artifacts/hidup/data.json": '{"n":3}',
-  "artifacts/jahat/index.html": page("Jahat", "<p>jahat</p><script>(async()=>{const h={},coba=async(k,f)=>{try{h[k]=(await f())?'TEMBUS':'ditolak'}catch{h[k]='ditolak'}};await coba('cookie',()=>document.cookie.length>=0&&document.cookie!=='');await coba('simpanan',()=>!!localStorage);await coba('halaman luar',()=>!!parent.document.body);await coba('API Nouride',async()=>{await fetch('/api/control/status',{credentials:'include'});return true});await coba('internet',async()=>{await fetch('https://example.com/');return true});await coba('pindah halaman utama',()=>{top.location='https://example.com/';return false});window.hasil=h})()</script>"),
-  "artifacts/menu/nota.csv": 'item,total\n"Soto, ayam",17000\n' }, nouva: {} };
+const files = { warung: { "artifacts/menu/index.html": page("Menu", "<h1 data-mid='aaaaaa' data-label='Judul'>Warung Mbok Sri</h1><p data-mid='bbbbbb'>Buka tiap hari</p><a href='recap.html'>rekap</a><p id=js></p><script>js.textContent='skrip jalan'</script>"), "artifacts/menu/recap.html": page("Rekap", "<h1 data-mid='cccccc'>Rekap</h1>"), "artifacts/menu/notes.md": "# Catatan\n\nIsi **lama**.", 'artifacts/live/index.html': page("Hidup", "<link rel='stylesheet' href='style.css'><h1 data-mid='eeeeee'>Hidup</h1><img id='g' src='dot.svg'><script src='one.js'></script><script type='module' src='two.mjs'></script><script>fetch('data.json').then(r=>r.json()).then(d=>{window.fetched=d.n})</script>"),
+  "artifacts/live/style.css": "h1{color:rgb(1,2,3)}", "artifacts/live/dot.svg": "<svg xmlns='http://www.w3.org/2000/svg' width='9' height='9'></svg>", "artifacts/live/one.js": "window.one=1", "artifacts/live/two.mjs": "window.two=2", "artifacts/live/data.json": '{"n":3}',
+  "artifacts/hostile/index.html": page("Jahat", "<p>jahat</p><script>(async()=>{const h={},attempt=async(k,f)=>{try{h[k]=(await f())?'ESCAPED':'denied'}catch{h[k]='denied'}};await attempt('cookie',()=>document.cookie.length>=0&&document.cookie!=='');await attempt('storage',()=>!!localStorage);await attempt('outer page',()=>!!parent.document.body);await attempt('Nouride API',async()=>{await fetch('/api/control/status',{credentials:'include'});return true});await attempt('internet',async()=>{await fetch('https://example.com/');return true});await attempt('move the main page',()=>{top.location='https://example.com/';return false});window.results=h})()</script>"),
+  "artifacts/menu/receipts.csv": 'item,total\n"Soto, ayam",17000\n' }, nouva: {} };
 function page(t, b) { return `<!DOCTYPE html><html><head><title>${t}</title></head><body>${b}</body></html>`; }
 const kind = (p) => ({ ".html": "html", ".md": "markdown", ".csv": "table" })[extname(p)];
 const folder = (agent, path) => Object.keys(files[agent] ?? {}).filter((p) => kind(p) && dirname(p) === dirname(path)).sort((a, b) => (b.endsWith("index.html") ? 1 : 0) - (a.endsWith("index.html") ? 1 : 0));
@@ -63,29 +63,29 @@ http.createServer(async (req, res) => {
   const send = (status, body, type = "application/json", extra = {}) => { res.writeHead(status, { "content-type": type, ...extra }); res.end(type === "application/json" ? JSON.stringify(body) : body); };
   const chunks = []; for await (const c of req) chunks.push(c); const raw = Buffer.concat(chunks);
   // Only for tests: outside the gate.
-  if (p === "/__access") return send(302, "", "text/plain", { location: q.balik ?? "/paimon/", "set-cookie": `CF_Authorization=a${access}; Path=/; HttpOnly; SameSite=Lax` });
-  if (p === "/__habis") { if (q.apa === "access") access++; else { session++; tickets.clear(); } watchers.forEach((w) => w.end()); watchers.clear(); return send(200, {}); }
-  if (p === "/__putus") { watchers.forEach((w) => w.destroy()); watchers.clear(); return send(200, {}); }
-  if (p === "/__zaman") { epoch = `e${Date.now()}`; watchers.forEach((w) => w.end()); watchers.clear(); return send(200, {}); }
+  if (p === "/__access") return send(302, "", "text/plain", { location: q.back ?? "/paimon/", "set-cookie": `CF_Authorization=a${access}; Path=/; HttpOnly; SameSite=Lax` });
+  if (p === "/__expire") { if (q.what === "access") access++; else { session++; tickets.clear(); } watchers.forEach((w) => w.end()); watchers.clear(); return send(200, {}); }
+  if (p === "/__cut") { watchers.forEach((w) => w.destroy()); watchers.clear(); return send(200, {}); }
+  if (p === "/__epoch") { epoch = `e${Date.now()}`; watchers.forEach((w) => w.end()); watchers.clear(); return send(200, {}); }
   if (p === "/__log") return send(200, { log, files, packs, knowledge, agents, seen });
   if (GATE && !p.startsWith("/artifact/") && !new RegExp(`CF_Authorization=a${access}(;|$)`).test(req.headers.cookie ?? "")) {
     if (req.headers["x-requested-with"] === "XMLHttpRequest") return send(401, "Unauthorized", "text/plain");
-    return send(302, "", "text/plain", { location: `${LOGIN}/?balik=${encodeURIComponent(`http://${req.headers.host}${p}`)}` });
+    return send(302, "", "text/plain", { location: `${LOGIN}/?back=${encodeURIComponent(`http://${req.headers.host}${p}`)}` });
   }
-  if (p === "/masuk" || p === "/dashboard/login") return send(200, "ok", "text/plain", { "set-cookie": `sesi=${session}; Path=/; HttpOnly; SameSite=Lax` });
-  if (p.startsWith("/paimon")) { const f = join(DIST, p.replace("/paimon", "") === "/" || p === "/paimon" ? "index.html" : p.replace("/paimon", "")); if (!f.startsWith(DIST) || !existsSync(f)) return send(404, "tidak ada", "text/plain"); return send(200, readFileSync(f), { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".css": "text/css", ".woff2": "font/woff2" }[extname(f)] ?? "application/octet-stream", { "content-security-policy": CSP, "x-content-type-options": "nosniff", "referrer-policy": "same-origin" }); }
+  if (p === "/sign-in" || p === "/dashboard/login") return send(200, "ok", "text/plain", { "set-cookie": `session=${session}; Path=/; HttpOnly; SameSite=Lax` });
+  if (p.startsWith("/paimon")) { const f = join(DIST, p.replace("/paimon", "") === "/" || p === "/paimon" ? "index.html" : p.replace("/paimon", "")); if (!f.startsWith(DIST) || !existsSync(f)) return send(404, "not found", "text/plain"); return send(200, readFileSync(f), { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".css": "text/css", ".woff2": "font/woff2" }[extname(f)] ?? "application/octet-stream", { "content-security-policy": CSP, "x-content-type-options": "nosniff", "referrer-policy": "same-origin" }); }
   if (p.startsWith("/artifact/")) {
     const [, , ticket, name] = p.split("/"), t = tickets.get(ticket), dest = req.headers["sec-fetch-dest"];
     seen.push({ name, dest, site: req.headers["sec-fetch-site"], cookie: !!req.headers.cookie });
-    if (!t) return send(404, "habis", "text/plain");
-    const path = `${dirname(t.path)}/${name}`, halaman = name.endsWith(".html"), html = (halaman && name === t.path.split("/").at(-1) ? t.shown : undefined) ?? files[t.agent][path];
-    if (html === undefined || (halaman && dest !== undefined && dest !== "iframe")) return send(404, "tidak ada", "text/plain");
-    if (!halaman) return send(200, html, { ".css": "text/css", ".js": "text/javascript", ".mjs": "text/javascript", ".json": "text/plain", ".svg": "image/svg+xml" }[extname(name)] ?? "text/plain", { "cache-control": "private, no-store", "access-control-allow-origin": "*", "content-security-policy": "sandbox; default-src 'none'; frame-ancestors 'none'" });
+    if (!t) return send(404, "expired", "text/plain");
+    const path = `${dirname(t.path)}/${name}`, isPage = name.endsWith(".html"), html = (isPage && name === t.path.split("/").at(-1) ? t.shown : undefined) ?? files[t.agent][path];
+    if (html === undefined || (isPage && dest !== undefined && dest !== "iframe")) return send(404, "not found", "text/plain");
+    if (!isPage) return send(200, html, { ".css": "text/css", ".js": "text/javascript", ".mjs": "text/javascript", ".json": "text/plain", ".svg": "image/svg+xml" }[extname(name)] ?? "text/plain", { "cache-control": "private, no-store", "access-control-allow-origin": "*", "content-security-policy": "sandbox; default-src 'none'; frame-ancestors 'none'" });
     const nonce = sha(ticket).slice(0, 32), own = `http://${req.headers.host}/artifact/${ticket}/`;
     return send(200, html.replace("<head>", () => `<head>${t.how === "edit" ? BRIDGE.edit(t.channel, nonce) : BRIDGE.preview(t.channel, name)}`), "text/html; charset=utf-8", { "cache-control": "private, no-store", "content-security-policy": `sandbox allow-scripts allow-downloads; default-src 'none'; script-src ${t.how === "edit" ? `'nonce-${nonce}'` : `'unsafe-inline' ${own}`}; style-src 'unsafe-inline' ${own}; img-src data: ${own}; connect-src ${t.how === "edit" ? "'none'" : own}; form-action 'none'; frame-ancestors 'self'; base-uri 'none'` });
   }
   if (!p.startsWith("/api/control/")) return send(404, { error: "not found" });
-  if (!new RegExp(`sesi=${session}(;|$)`).test(req.headers.cookie ?? "")) return send(401, { error: "unauthorized" });
+  if (!new RegExp(`session=${session}(;|$)`).test(req.headers.cookie ?? "")) return send(401, { error: "unauthorized" });
   if (req.method !== "GET") {
     log.push(`${req.method} ${p}`);
     const site = req.headers["sec-fetch-site"], origin = req.headers.origin;
@@ -132,11 +132,11 @@ http.createServer(async (req, res) => {
     if (b === "view" || b === "edit-view") { if (!/^[a-z0-9]{16,64}$/.test(body.channel)) return send(400, { error: "channel" }); const id = sha(`${Math.random()}`); tickets.set(id, { agent, path, how: b === "view" ? "preview" : "edit", channel: body.channel, shown: body.shown }); return send(200, { src: `/artifact/${id}/${path.split("/").at(-1)}` }); }
     if (b === "ids") return send(200, { ok: true, given: 0 });
     if (b === "text") { if (req.method === "GET") return send(200, { ok: true, text, sha256: sha(text), masked: false }); if (body.sha256 !== sha(text)) return send(409, { error: "changed", plain: "The agent changed this page meanwhile." }); files[agent][path] = body.text; return send(200, { ok: true, sha256: sha(body.text) }); }
-    if (b === "sources") return send(200, path.includes("menu") ? { files: [{ path: "data/nota.csv", rows: 3, columns: [], bytes: 9, there: true }], calculations: [{ id: "t", name: "Total", result: "Rp 17.000", how: "SUM(total)" }], problems: [] } : { files: [], calculations: [], problems: [] });
+    if (b === "sources") return send(200, path.includes("menu") ? { files: [{ path: "data/receipts.csv", rows: 3, columns: [], bytes: 9, there: true }], calculations: [{ id: "t", name: "Total", result: "Rp 17.000", how: "SUM(total)" }], problems: [] } : { files: [], calculations: [], problems: [] });
     if (b === "edit") { let now = text; for (const e of body.edits) { if (!now.includes(`data-mid='${e.id}'`) || !now.includes(e.before[0])) return send(409, { error: "changed meanwhile", plain: "The agent changed these words meanwhile." }); now = now.replace(e.before[0], e.after[0]); } files[agent][path] = now; return send(200, { ok: true, saved: body.edits.map((e) => e.id), sha256: sha(now), logged: true }); }
   }
-  console.error("tidak dikenal", route); send(404, { error: `no route ${route}` });
-}).listen(PORT, "localhost", () => console.log(`Nouride tiruan di http://localhost:${PORT}/paimon/ (buka /masuk dulu)`));
+  console.error("unknown route", route); send(404, { error: `no route ${route}` });
+}).listen(PORT, "localhost", () => console.log(`Fake Nouride at http://localhost:${PORT}/paimon/ (open /sign-in first)`));
 sessions.push({ id: "warung:telegram:main:55", agentId: "warung", chatId: "55", gatewayId: "telegram:main", updatedAt: Date.now() - 9e6, kind: "private", title: "Dari Telegram" });
 turns.push({ id: "told", sessionId: "warung:telegram:main:55", agentId: "warung", chatId: "55", prompt: "ada soto?", reply: "Ada, 17.000.", steps: [], status: "done", startedAt: Date.now() - 9e6, endedAt: Date.now() - 9e6 + 900, toolCalls: 0 });
-if (GATE) http.createServer((req, res) => { const back = new URL(new URL(req.url, LOGIN).searchParams.get("balik") ?? "http://localhost/"); res.writeHead(200, { "content-type": "text/html" }); res.end(`<title>Access tiruan</title><a id="masuk" href="${back.origin}/__access?balik=${encodeURIComponent(back.pathname)}">Masuk</a>`); }).listen(PORT + 1, "127.0.0.1");
+if (GATE) http.createServer((req, res) => { const back = new URL(new URL(req.url, LOGIN).searchParams.get("back") ?? "http://localhost/"); res.writeHead(200, { "content-type": "text/html" }); res.end(`<title>Fake Access</title><a id="sign-in" href="${back.origin}/__access?back=${encodeURIComponent(back.pathname)}">Masuk</a>`); }).listen(PORT + 1, "127.0.0.1");

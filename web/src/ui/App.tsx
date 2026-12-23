@@ -91,7 +91,7 @@ function Home({ engine }: { engine: Engine }) {
       <div className="awning"><Tile seed="paimon" scale={56} /></div>
       <div className="col">
         <h1>Bismillah, mulai dari mana?</h1>
-        <Composer id="baru" placeholder="Tulis apa aja" models={models[pid ?? ""] ?? []} efforts={efforts} prototype={engine.prototype} model={pick.model ?? own} effort={pick.effort ?? (engine.prototype ? "medium" : "")} onModel={(m, e) => setPick({ ...(m !== own ? { model: m } : {}), ...(e ? { effort: e } : {}) })} onSend={(o) => send(o.text, o.files)}
+        <Composer id="new" placeholder="Tulis apa aja" models={models[pid ?? ""] ?? []} efforts={efforts} prototype={engine.prototype} model={pick.model ?? own} effort={pick.effort ?? (engine.prototype ? "medium" : "")} onModel={(m, e) => setPick({ ...(m !== own ? { model: m } : {}), ...(e ? { effort: e } : {}) })} onSend={(o) => send(o.text, o.files)}
           project={project} projects={projects} onProject={pickProject} />
         {engine.prototype && <><ul className="starts">{START.map((s) => <li key={s}><button type="button" onClick={() => send(s)}>{s}</button></li>)}</ul>
         <p className="fine">Prototipe dengan data contoh, belum nyambung ke Nouride. <a href="#peta">Lihat apa yang sudah bisa disambung</a></p></>}
@@ -121,7 +121,7 @@ function Sidebar({ chats, engine, at, open, onHide }: { chats: Chat[]; engine: E
       <button type="button" className="new" onClick={() => go("")}><SquarePen size={18} />Obrolan baru</button>
       <button type="button" className="nav" aria-current={at.startsWith("proyek") ? "page" : undefined} onClick={() => go("proyek")}><Folder size={19} />Proyek</button>
       <button type="button" className="nav" aria-current={at === "artifacts" || at === "lihat" ? "page" : undefined} onClick={() => go("artifacts")}><Shapes size={19} />Artifacts</button>
-      <div className="find"><Search size={17} /><input id="cari-obrolan" type="search" placeholder="Cari obrolan" aria-label="Cari obrolan" value={q} onInput={(e) => setQ(e.currentTarget.value)} />{q && <button type="button" aria-label="Kosongkan pencarian" onClick={() => setQ("")}><X size={16} /></button>}</div>
+      <div className="find"><Search size={17} /><input id="search-chats" type="search" placeholder="Cari obrolan" aria-label="Cari obrolan" value={q} onInput={(e) => setQ(e.currentTarget.value)} />{q && <button type="button" aria-label="Kosongkan pencarian" onClick={() => setQ("")}><X size={16} /></button>}</div>
       <div className="chats">
         {pinned.length > 0 && <><h2>Disematkan</h2><ul>{pinned.map(row)}</ul></>}
         {rest.length > 0 && <><h2>Terbaru</h2><ul>{rest.map(row)}</ul></>}

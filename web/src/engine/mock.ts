@@ -4,11 +4,11 @@
  */
 import { EFFORTS, MODELS, type Artifact, type Chat, type Engine, type Project, type SendInput, type State, type Step, type Turn } from "./types";
 import { seed } from "./seed";
-import tagihan from "../samples/bill1.html?raw";
+import billPage from "../samples/bill1.html?raw";
 
-const KEY = "paimon-prototipe-2";
+const KEY = "paimon-prototype-1";
 const FIELD = "width:100%;height:50px;border:2px solid #1c2b05;border-radius:8px;background:#fff;color:#1c2b05;font:700 18px Verdana,sans-serif;padding:0 12px";
-const tagihan2 = tagihan
+const tagihan2 = billPage
   .replace("<!--EXTRA-->", `<label for="step">Bulatkan ke atas</label><select id="step" style="${FIELD}"><option value="1000">Kelipatan 1.000</option><option value="5000">Kelipatan 5.000</option><option value="0">Jangan dibulatkan</option></select>`)
   .replace("background:#e9f7c9", "background:#cfeaff");
 
@@ -103,9 +103,9 @@ export function mockEngine(): Engine {
       } else if (/(bikin|buat|rancang|halaman|kalkulator|aplikasi)/.test(q) && !/(rencana|jadwal|liburan)/.test(q)) {
         await step({ kind: "think", text: "Tentukan isi dan urutan halamannya" }, 1400);
         const aid = id("bagi-tagihan");
-        await step({ kind: "write", text: "Tulis index.html" }, 3200, writing(tagihan.length / 1024));
+        await step({ kind: "write", text: "Tulis index.html" }, 3200, writing(billPage.length / 1024));
         await step({ kind: "run", text: "Cek halamannya", detail: "nouride artifact check\nTidak ada masalah" }, 900);
-        commit({ ...state, artifacts: [{ id: aid, projectId: chat().projectId, chatId: cid, name: "Bagi tagihan", kind: "Kalkulator", updatedAt: Date.now(), versions: [{ n: 1, at: Date.now(), by: "agent", note: "Versi pertama", pages: [{ path: "index.html", title: "Bagi tagihan", html: tagihan }] }] }, ...state.artifacts] });
+        commit({ ...state, artifacts: [{ id: aid, projectId: chat().projectId, chatId: cid, name: "Bagi tagihan", kind: "Kalkulator", updatedAt: Date.now(), versions: [{ n: 1, at: Date.now(), by: "agent", note: "Versi pertama", pages: [{ path: "index.html", title: "Bagi tagihan", html: billPage }] }] }, ...state.artifacts] });
         editChat(cid, (c) => ({ ...c, activeArtifact: aid }));
         editTurn(cid, tid, (t) => ({ ...t, artifacts: [{ id: aid, version: 1 }] }));
         const asked = /(tagih|patungan|bagi)/.test(q) ? "" : "Mesin tiruan ini cuma bisa bikin satu contoh, jadi yang keluar pembagi tagihan.\n\n";

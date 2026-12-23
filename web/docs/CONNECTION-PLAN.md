@@ -1,78 +1,78 @@
-# Rencana sambungan ke Nouride
+# Plan for connecting to Nouride
 
-> Digantikan TSD PAIMON (Claude Doc, 23 Desember 2026): Android native dan web Preact. Berkas ini tinggal catatan rute.
+> Superseded by the PAIMON TSD (Claude Doc, 23 December 2026): native Android and a Preact web client. This file stays as a note on routes.
 
-Dibaca dari repo nouverse/nouride, commit 99aca87 (0.8.71), 23 Desember 2026. Belum ada yang dicoba di VPS.
-Semua rute di bawah `/api/control` kecuali disebut lain.
+Read from the nouverse/nouride repo, commit 99aca87 (0.8.71), 23 December 2026. Nothing here has been tried on the VPS.
+All routes are under `/api/control` unless stated otherwise.
 
-## Keputusan teknis
+## Technical decisions
 
-**Tampilan sendiri, tanpa assistant-ui.** Pustaka itu enak buat daftar pesan, tapi contoh ala Claude-nya tidak mencakup sidebar dan artifacts, dan proyek harus dibikin sendiri juga. Nouride mengirim turn dengan langkah, izin, dan pesan susulan, bukan token chat biasa, jadi tetap perlu penerjemah. Versinya juga masih 0.x dan sering rilis.
+**Our own interface, without assistant-ui.** That library is good for message lists, but its Claude-style example covers neither the sidebar nor artifacts, and projects would have to be built by hand anyway. Nouride sends turns with steps, approvals and follow-up messages rather than plain chat tokens, so a translator is needed either way. The library is also still 0.x and releases often.
 
-**Bukan mengubah dashboard bawaan.** Panel artifact di sana sudah matang dan boleh ditiru buat pemakaian sendiri (FSL-1.1-ALv2), tapi salinannya harus digabung ulang tiap Nouride rilis. Kalau dipakai, salinannya tidak boleh bernama Nouride.
+**Not a modified dashboard.** The artifact panel there is mature and may be copied for personal use (FSL-1.1-ALv2), but a copy has to be merged again on every Nouride release. If it is ever used, the copy must not be called Nouride.
 
-## Alamat
+## Addresses
 
-Nouride menolak kiriman dari asal yang berbeda (`Sec-Fetch-Site` harus `same-origin`), dan bingkai artifact cuma boleh dibuka dari asal yang sama. Jadi satu host:
+Nouride refuses submissions from another origin (`Sec-Fetch-Site` must be `same-origin`), and the artifact frame may only be opened from the same origin. So there is one host:
 
-| Alamat | Ke |
+| Address | Goes to |
 |---|---|
-| `/paimon/*` | file statis dari `dist/` |
-| selebihnya (`/api`, `/artifact`, `/dashboard`, `/s/artifacts`) | Nouride di `127.0.0.1:18254` |
+| `/paimon/*` | static files from `dist/` |
+| everything else (`/api`, `/artifact`, `/dashboard`, `/s/artifacts`) | Nouride at `127.0.0.1:18254` |
 
-Pilihan: Tailscale Serve (HTTPS otomatis, cuma bisa dibuka dari perangkat sendiri) atau Caddy. Yang belum dicek: apakah Tailscale Serve meneruskan host aslinya dengan benar untuk dua jalur sekaligus. Nouride tetap di loopback.
+Options: Tailscale Serve (automatic HTTPS, reachable only from your own devices) or Caddy. Not checked yet: whether Tailscale Serve passes the original host correctly for two paths at once. Nouride stays on loopback.
 
-Login memakai sesi dashboard yang sudah ada (cookie HttpOnly, `Path=/`), jadi PAIMON tidak pernah memegang kata sandi. Kalau `GET /auth/me` menolak, arahkan ke `/dashboard/login`. Konsekuensinya, kode di `/paimon/` punya kuasa yang sama dengan dashboard: jangan taruh skrip pihak ketiga di sana.
+Sign-in uses the existing dashboard session (HttpOnly cookie, `Path=/`), so PAIMON never holds a password. If `GET /auth/me` refuses, go to `/dashboard/login`. The consequence is that code under `/paimon/` has the same power as the dashboard: put no third-party scripts there.
 
-## Proyek = satu agent + satu koleksi pengetahuan
+## A project = one agent + one knowledge collection
 
-| Di PAIMON | Di Nouride |
+| In PAIMON | In Nouride |
 |---|---|
-| Bikin proyek | `POST /setup/agent` (akun admin), lalu `POST /knowledge` dengan `agents: [id]` |
-| Instruksi | `POST /agents/:id/files/SOUL.md` |
-| File | `POST /knowledge/:id/documents`, dicari lewat alat `memory`, bukan dibaca utuh tiap kali |
-| Catatan agent | `GET/POST /agents/:id/files/MEMORY.md` |
-| Obrolan proyek | `GET /sessions?agent=:id` |
-| Artifacts proyek | folder `artifacts/` milik agent itu |
+| Create a project | `POST /setup/agent` (admin account), then `POST /knowledge` with `agents: [id]` |
+| Instructions | `POST /agents/:id/files/SOUL.md` |
+| Files | `POST /knowledge/:id/documents`, searched through the `memory` tool rather than read whole each time |
+| Agent notes | `GET/POST /agents/:id/files/MEMORY.md` |
+| Project chats | `GET /sessions?agent=:id` |
+| Project artifacts | that agent's `artifacts/` folder |
 
-Yang tidak cocok dengan pemetaan ini:
+What does not fit this mapping:
 
-- **Ingatan obrolan tidak terpisah.** Di chat pribadi, agent mana pun mengingat obrolan orang yang sama. Mematikan `recall` berlaku untuk orangnya, bukan per agent. Pemisahan betulan berarti mengubah Nouride.
-- **Obrolan tidak bisa pindah proyek**, karena sesi menempel ke agent-nya.
-- Agent baru dibuat dengan izin menjalankan perintah kecuali `allow_exec: false`. PAIMON sebaiknya mengirim `false` dan `auto_on: false` secara bawaan.
+- **Chat memory is not separate.** In private chats, every agent remembers the same person's chats. Turning `recall` off applies to the person, not to one agent. Real separation means changing Nouride.
+- **A chat cannot move to another project**, because a session belongs to its agent.
+- A new agent may run commands unless `allow_exec: false` is sent. PAIMON should send `false` and `auto_on: false` by default.
 
 ## Artifacts
 
-| Di PAIMON | Di Nouride |
+| In PAIMON | In Nouride |
 |---|---|
-| Tampil di panel | `POST /artifacts/view`, alamatnya dipasang di iframe |
-| Ubah tulisan | `POST /artifacts/edit-view`, lalu `POST /artifacts/edit` |
-| Markdown dan CSV | `GET/POST /artifacts/text` |
-| Artifact aktif dan daftar milik agent | `GET/PUT /sessions/:id/artifact` |
-| Gambar kartu | `GET /artifacts/picture` |
-| Sumber | `GET /artifacts/sources`, `/artifacts/sources/rows` |
-| Bagikan | `GET/POST /artifacts/shares`, `/artifacts/shares/revoke`, perlu `public_url` |
+| Show in the panel | `POST /artifacts/view`, with the address set on the iframe |
+| Edit words | `POST /artifacts/edit-view`, then `POST /artifacts/edit` |
+| Markdown and CSV | `GET/POST /artifacts/text` |
+| Active artifact and the agent's list | `GET/PUT /sessions/:id/artifact` |
+| Card picture | `GET /artifacts/picture` |
+| Sources | `GET /artifacts/sources`, `/artifacts/sources/rows` |
+| Share | `GET/POST /artifacts/shares`, `/artifacts/shares/revoke`, needs `public_url` |
 
-- **Galeri** digabung dari daftar per agent, lewat satu sesi milik masing-masing agent.
-- **Riwayat versi** belum ada. Rencana: layanan kecil di VPS yang menyalin folder artifact tiap langkah `write` selesai. Nouride meminta agent menyimpan salinan di folder kerjanya, tapi tidak ada rute untuk membacanya.
-- Selama halaman ditulis, stream cuma memberi ukuran (`generating · 4.1 KB`), bukan isinya. Jadi halaman muncul setelah selesai, tidak menetes baris per baris.
+- **The gallery** is merged from the per-agent lists, through one session of each agent.
+- **Version history** does not exist yet. Plan: a small service on the VPS that copies the artifact folder after each `write` step. Nouride asks the agent to keep copies in its working folder, but there is no route to read them.
+- While a page is being written, the stream gives only its size (`generating · 4.1 KB`), not its content. So the page appears when it is finished, not line by line.
 
-## Obrolan
+## Chats
 
-`POST /chat/upload` → `POST /chat/send` → `GET /events/stream?frames=1&chat=&gateway=`. Riwayat dari `GET /sessions/:id/turns`. Berhenti lewat `POST /stop`, izin lewat `POST /approvals/:id/{allow-once,allow-always,deny}`, model lewat `GET/POST /chat/choices` dan `GET /chat/models`.
+`POST /chat/upload` → `POST /chat/send` → `GET /events/stream?frames=1&chat=&gateway=`. History comes from `GET /sessions/:id/turns`. Stop with `POST /stop`, approve with `POST /approvals/:id/{allow-once,allow-always,deny}`, choose models with `GET/POST /chat/choices` and `GET /chat/models`.
 
-- Jawaban disusun dengan `text.slice(0, from) + text`, bukan ditempel di belakang.
-- Abaikan jenis kejadian yang tidak dikenal, dan cek versi mayor protokolnya (sekarang 1.x).
-- `[retention] session_days` bawaannya 30: obrolan yang diam 30 hari dihapus beserta filenya. Isi `0` supaya disimpan terus.
-- Ganti judul obrolan pribadi dan sematan belum ada rutenya. Sematan disimpan di browser.
-- Suara: rekam di browser (butuh HTTPS), unggah sebagai audio. Transkrip jalan kalau `[media] transcribe_provider` diisi.
+- Build the answer with `text.slice(0, from) + text`, not by appending.
+- Ignore unknown event kinds, and check the major version of the protocol (now 1.x).
+- `[retention] session_days` defaults to 30: a chat idle for 30 days is deleted along with its files. Set `0` to keep chats forever.
+- Renaming a private chat and pinning have no route yet. Pins are kept in the browser.
+- Voice: record in the browser (needs HTTPS) and upload it as audio. Transcription works when `[media] transcribe_provider` is set.
 
-## Urutan kerja
+## Order of work
 
-1. `src/engine/nouride.ts` untuk obrolan: masuk, daftar, kirim, stream, berhenti, izin, model.
-2. Panel artifact asli: tampil, ubah, tunjuk, sumber, bagikan.
-3. Proyek: bikin agent dan koleksinya, instruksi, file, catatan.
-4. Pasang di HP: manifest, ikon, service worker, lalu rekam suara.
-5. Penyimpan versi artifact.
+1. `src/engine/nouride.ts` for chats: sign-in, list, send, stream, stop, approvals, models.
+2. The real artifact panel: show, edit, point, sources, share.
+3. Projects: create the agent and its collection, instructions, files, notes.
+4. Install on the phone: manifest, icon, service worker, then voice recording.
+5. The artifact version store.
 
-Langkah 1 menyentuh VPS, jadi menunggu persetujuan Aan.
+Step 1 touches the VPS, so it waits for Aan's approval.

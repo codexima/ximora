@@ -82,8 +82,8 @@ export function ShareBox({ a, engine }: { a: Artifact; engine: Engine }) {
     <div className="tell">
       <b>Bagikan lewat tautan</b><p>Yang buka cuma bisa lihat, tanpa akun.</p>
       <div className="seg">{[1, 7, 14].map((d) => <button key={d} type="button" aria-pressed={d === days} onClick={() => setDays(d)}>{d} hari</button>)}</div>
-      <label className="tick"><input id="bagikan-sandi" type="checkbox" checked={pass !== null} onChange={(e) => setPass(e.currentTarget.checked ? "" : null)} />Pakai kata sandi</label>
-      {pass !== null && <input id="bagikan-kata" type="text" autoComplete="off" placeholder="Minimal 8 huruf" aria-label="Kata sandi tautan" value={pass} onInput={(e) => setPass(e.currentTarget.value)} />}
+      <label className="tick"><input id="share-password-toggle" type="checkbox" checked={pass !== null} onChange={(e) => setPass(e.currentTarget.checked ? "" : null)} />Pakai kata sandi</label>
+      {pass !== null && <input id="share-password" type="text" autoComplete="off" placeholder="Minimal 8 huruf" aria-label="Kata sandi tautan" value={pass} onInput={(e) => setPass(e.currentTarget.value)} />}
       <button type="button" className="chip solid" disabled={pass !== null && pass.length < 8} onClick={() => engine.share(a.id, days, pass ?? "")}>{engine.prototype ? "Bikin tautan contoh" : "Bikin tautan"}</button>
     </div>
   );

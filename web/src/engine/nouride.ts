@@ -10,7 +10,7 @@ import { Live, approvalOf, artifactId, cardsOf, turnOf } from "./reduce";
 import { follow as followStream } from "./stream";
 import type { Row, WireAgent, WireApproval, WireChoices, WireCollection, WireSession, WireTranscript } from "./wire";
 
-const PINS = "paimon-sematan";
+const PINS = "paimon-pins";
 const at = encodeURIComponent;
 /** The limit for one upload through Cloudflare on the Free and Pro plans. */
 const SEND_MAX = 100 * 1024 * 1024;
@@ -113,7 +113,7 @@ export function nourideEngine(base = "/api/control"): Engine {
     let late: ReturnType<typeof setTimeout> | undefined;
     return new Promise((ready) => {
       const mine = followStream(`${base}/events/stream?frames=1&tail=1`, {
-        row(row) { try { onRow(row); } catch (e) { console.error("baris tidak terbaca", row.kind, e); } },
+        row(row) { try { onRow(row); } catch (e) { console.error("unreadable row", row.kind, e); } },
         pulse(d) { const c = state.chats.find((x) => x.turns.some((t) => t.id === d.turnId)); if (c) editTurn(c.id, d.turnId, (t) => (t.status === "running" ? { ...t, now: d.line ?? d.text } : t)); },
         up(major) { clearTimeout(late); late = undefined; if (state.offline) set({ offline: false }); if (major !== "1") notice("Nouride-nya pakai versi aliran yang belum dikenal PAIMON. Sebagian tampilan bisa salah."); ready(); },
         // A brief drop isn't worth announcing.
@@ -211,7 +211,7 @@ export function nourideEngine(base = "/api/control"): Engine {
     const t = await call<WireTranscript>(`/sessions/${at(id)}/turns`);
     const earlier: Turn[] = [];
     for (const m of t.earlier) {
-      if (m.role === "user") earlier.push({ id: `lama-${earlier.length}`, prompt: m.content, steps: [], reply: "", status: "done", model: "", startedAt: m.timestamp ?? 0, endedAt: m.timestamp ?? 0 });
+      if (m.role === "user") earlier.push({ id: `past-${earlier.length}`, prompt: m.content, steps: [], reply: "", status: "done", model: "", startedAt: m.timestamp ?? 0, endedAt: m.timestamp ?? 0 });
       else if (earlier.length) earlier.at(-1)!.reply += (earlier.at(-1)!.reply ? "\n\n" : "") + m.content;
     }
     const old = t.turns.map((x) => turnOf(x, url)).sort((a, b) => a.startedAt - b.startedAt);

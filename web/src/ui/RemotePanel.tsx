@@ -152,7 +152,7 @@ export function RemotePanel({ a, place, engine, wide, onWide, onClose, onPoint }
       </div>
       {changed && <p className="hint">Agent baru mengubah halaman ini. Simpan bisa ditolak, batal buat lihat yang terbaru.</p>}
       {side === "sources" && sources ? <div className="sources"><h3>Dari mana angkanya</h3>{sources.files.map((f) => <p key={f.path}>{f.path}, {f.rows} baris</p>)}<dl>{sources.calculations.map((c) => <div key={c.name}><dt>{c.name}</dt><dd><b>{c.result}</b><pre>{c.how}</pre></dd></div>)}</dl></div>
-        : words ? (text ? (editing ? <textarea className="code" id="ubah-halaman" aria-label="Isi halaman" value={text.now} onInput={(e) => setText({ ...text, now: e.currentTarget.value })} /> : kind === "table" ? <Table text={text.now} sep={path.endsWith(".tsv") ? "\t" : ","} /> : <div className="paper"><Markdown text={text.now} /></div>) : <p className="empty wait">Lagi dibuka…</p>)
+        : words ? (text ? (editing ? <textarea className="code" id="edit-page" aria-label="Isi halaman" value={text.now} onInput={(e) => setText({ ...text, now: e.currentTarget.value })} /> : kind === "table" ? <Table text={text.now} sep={path.endsWith(".tsv") ? "\t" : ","} /> : <div className="paper"><Markdown text={text.now} /></div>) : <p className="empty wait">Lagi dibuka…</p>)
         : load ? <iframe key={load.channel} ref={frame} className="frame" title={a.name} src={load.src} {...(kind === "pdf" ? {} : { sandbox: "allow-scripts allow-downloads" })} />
         : <p className="empty wait">Lagi dibuka…</p>}
     </section>
