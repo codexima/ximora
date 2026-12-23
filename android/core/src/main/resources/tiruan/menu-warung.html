@@ -1,0 +1,15 @@
+<!DOCTYPE html>
+<html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Menu warung</title>
+<style>
+:root{color-scheme:light dark;--ink:light-dark(#10282a,#e6f0ee);--mute:light-dark(#4d6866,#9bb5b2);--tint:light-dark(#eaf3f1,#15363a);--accent:light-dark(#c02a58,#ff8fab);--on:light-dark(#fff,#33061a)}
+body{margin:0;padding:24px 20px 120px;font:17px/1.5 system-ui,sans-serif;color:var(--ink);background:light-dark(#fff,#0c2224)}
+h1{font-size:28px;line-height:1.2;margin:0 0 4px}p{margin:0 0 20px;color:var(--mute)}
+li{display:flex;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid var(--tint)}ul{list-style:none;margin:0;padding:0}
+li span{flex:1}li small{display:block;color:var(--mute)}button{width:48px;height:48px;border:0;border-radius:24px;font:600 22px system-ui;background:var(--accent);color:var(--on)}
+output{position:fixed;inset:auto 0 0;padding:18px 20px calc(18px + env(safe-area-inset-bottom));background:var(--tint);font-weight:600}
+</style></head><body><h1>Warung Mbok Sri</h1><p>Ketuk + buat menghitung total.</p><ul id="m"></ul><output id="t"></output>
+<script>
+const isi=[['Soto ayam',17000],['Nasi rames',20000],['Mendoan',3000],['Wedang jahe',7000]],n=isi.map(()=>0),rp=x=>'Rp '+x.toLocaleString('id-ID');
+const gambar=()=>{t.textContent='Total '+rp(isi.reduce((a,[,h],i)=>a+h*n[i],0));m.querySelectorAll('small').forEach((e,i)=>e.textContent=rp(isi[i][1])+(n[i]?', '+n[i]+' porsi':''))};
+isi.forEach(([nama],i)=>{const li=document.createElement('li'),s=document.createElement('span'),b=document.createElement('button');s.textContent=nama;s.append(document.createElement('small'));b.textContent='+';b.ariaLabel='Tambah '+nama;b.onclick=()=>{n[i]++;gambar()};li.append(s,b);m.append(li)});gambar();
+</script></body></html>

@@ -1,0 +1,14 @@
+{
+  "latar": ["#ffffff", "#0c2224"],
+  "tinta": ["#10282a", "#e6f0ee"],
+  "redup": ["#4d6866", "#9bb5b2"],
+  "garis": ["#d8e3e1", "#234447"],
+  "petak": ["#eaf3f1", "#15363a"],
+  "angkat": ["#ffffff", "#12302f"],
+  "aksen": ["#c02a58", "#ff8fab"],
+  "diAksen": ["#ffffff", "#33061a"],
+  "laci": ["#0f3d42", "#071718"],
+  "laciTinta": ["#e3f1ef", "#e3f1ef"],
+  "laciRedup": ["#9fc1bd", "#9fc1bd"],
+  "laciPilih": ["#1d5359", "#143033"]
+}

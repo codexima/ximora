@@ -1,0 +1,18 @@
+# hasil rakit
+build/
+dist/
+dist-*/
+.gradle/
+.kotlin/
+node_modules
+.idea/
+*.iml
+local.properties
+# kunci dan rahasia tidak pernah masuk repo
+*.jks
+*.keystore
+*.p12
+*.pem
+.env*
+*.apk
+*.aab

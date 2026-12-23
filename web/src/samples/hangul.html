@@ -1,0 +1,11 @@
+<!DOCTYPE html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Kartu hafalan</title><style>
+*{box-sizing:border-box}html,body{height:100%}body{margin:0;background:#ffd9e2;color:#4a0f24;font:16px/1.5 "Trebuchet MS",sans-serif;display:grid;place-items:center;padding:20px}
+main{width:min(100%,400px);text-align:center}#card{width:100%;aspect-ratio:4/3;border:0;border-radius:22px;background:#fff;box-shadow:0 10px 0 #f2a3b7;font:inherit;color:inherit;cursor:pointer;padding:16px}
+#k{font-size:clamp(40px,13vw,60px);font-weight:700;line-height:1.2}#a{min-height:52px}
+.b{display:flex;gap:10px;margin-top:28px}.b button{flex:1;height:50px;border:0;border-radius:25px;font:700 16px "Trebuchet MS",sans-serif;background:#4a0f24;color:#fff;cursor:pointer}.b button+button{background:#d6325f}
+</style></head><body><main><p id="n" data-label="Hitungan kartu"></p><button id="card" data-label="Kartu"><div id="k"></div><div id="a"></div></button><div class="b"><button id="no">Belum hafal</button><button id="yes">Hafal</button></div></main>
+<script>
+let D=[['안녕하세요','annyeonghaseyo','halo'],['감사합니다','gamsahamnida','terima kasih'],['얼마예요?','eolmayeyo','berapa harganya?'],['맛있어요','masisseoyo','enak'],['괜찮아요','gwaenchanayo','nggak apa-apa'],['도와주세요','dowajuseyo','tolong bantu']],T=D.length,ok=0,open=false;
+const go=()=>{if(!D.length){k.textContent='다 했어요!';a.textContent='Semua hafal. Ketuk kartu buat ulang.';n.textContent=T+' dari '+T+' hafal';return}k.textContent=D[0][0];a.innerHTML=open?D[0][1]+'<br><b>'+D[0][2]+'</b>':'Ketuk buat lihat artinya';n.textContent=ok+' dari '+T+' hafal'};
+card.onclick=()=>{if(!D.length){location.reload();return}open=!open;go()};yes.onclick=()=>{if(D.length){D.shift();ok++;open=false;go()}};no.onclick=()=>{if(D.length){D.push(D.shift());open=false;go()}};go();
+</script></body></html>

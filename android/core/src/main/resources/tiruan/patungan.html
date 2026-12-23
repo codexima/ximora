@@ -1,0 +1,18 @@
+<!DOCTYPE html>
+<html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Patungan makan</title>
+<style>
+:root{color-scheme:light dark;--ink:light-dark(#10282a,#e6f0ee);--mute:light-dark(#4d6866,#9bb5b2);--tint:light-dark(#eaf3f1,#15363a);--accent:light-dark(#c02a58,#ff8fab)}
+body{margin:0;padding:24px 20px 40px;font:17px/1.5 system-ui,sans-serif;color:var(--ink);background:light-dark(#fff,#0c2224)}
+h1{font-size:26px;line-height:1.2;margin:0 0 20px}label{display:block;margin:0 0 18px;color:var(--mute);font-size:15px}
+input{display:block;box-sizing:border-box;width:100%;min-height:52px;margin-top:6px;padding:0 14px;font:600 20px system-ui;color:var(--ink);background:var(--tint);border:1px solid var(--mute);border-radius:12px}
+output{display:block;margin-top:28px;padding:20px;border-radius:16px;background:var(--tint)}output b{display:block;font-size:36px;color:var(--accent);line-height:1.2}
+</style></head><body><h1>Patungan makan</h1>
+<label>Total tagihan (Rp)<input id="t" inputmode="numeric" value="284000"></label>
+<label>Jumlah orang<input id="o" inputmode="numeric" value="5"></label>
+<label>Tip (%)<input id="p" inputmode="numeric" value="0"></label>
+<output id="h"></output>
+<script>
+const n=e=>Math.max(0,Number(e.value.replace(/[^0-9]/g,''))||0);
+const hitung=()=>{const orang=Math.max(1,n(o)),tiap=Math.ceil(n(t)*(1+n(p)/100)/orang/100)*100;h.innerHTML='Per orang <b>Rp '+tiap.toLocaleString('id-ID')+'</b> dibulatkan ke atas, ratusan';};
+[t,o,p].forEach(e=>e.addEventListener('input',hitung));hitung();
+</script></body></html>

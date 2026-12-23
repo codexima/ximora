@@ -1,0 +1,26 @@
+<!DOCTYPE html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Menu</title><style>
+*{box-sizing:border-box}body{margin:0;background:#fff6da;color:#33230f;font:16px/1.5 "Trebuchet MS",Verdana,sans-serif;padding-bottom:84px}
+header{background:#b3261e;color:#fff6da;padding:26px 20px 30px;clip-path:polygon(0 0,100% 0,100% calc(100% - 14px),50% 100%,0 calc(100% - 14px))}
+h1{margin:0;font-size:32px;line-height:1.05}header p{margin:6px 0 0}
+main{max-width:640px;margin:auto;padding:12px 20px}h2{font-size:18px;margin:22px 0 4px;color:#b3261e}
+.i{display:flex;align-items:center;gap:12px;padding:10px 0;border-bottom:2px dotted #d9b870}.i div{flex:1}.i b{display:block}.i small{color:#6d5532}
+.p{white-space:nowrap}button{min-width:40px;height:40px;border:0;border-radius:20px;background:#b3261e;color:#fff;font:700 18px sans-serif;cursor:pointer}
+button.m{background:#f0d999;color:#33230f}.q{min-width:18px;text-align:center;font-weight:700}
+footer{position:fixed;inset:auto 0 0;background:#33230f;color:#fff6da;padding:14px 20px;display:flex;justify-content:space-between;align-items:center}
+footer a{color:#ffd166}footer strong{font-size:20px}
+</style></head><body>
+<header data-label="Kepala menu"><h1>Warung Mbok Sri</h1><p>Buka tiap hari, 07.00 sampai habis</p></header>
+<main><h2>Makan</h2>
+<div class="i" data-label="Nasi rames" data-price="15000"><div><b>Nasi rames</b><small>Sayur, tempe, telur balado</small></div><span class="p">15.000</span></div>
+<div class="i" data-label="Soto ayam" data-price="17000"><div><b>Soto ayam</b><small>Kuah bening, koya, jeruk nipis</small></div><span class="p">17.000</span></div>
+<div class="i" data-label="Tempe mendoan" data-price="3000"><div><b>Tempe mendoan</b><small>Per potong, sambal kecap</small></div><span class="p">3.000</span></div>
+<h2>Minum</h2>
+<div class="i" data-label="Es teh" data-price="4000"><div><b>Es teh</b><small>Teh melati, manis atau tawar</small></div><span class="p">4.000</span></div>
+<div class="i" data-label="Wedang jahe" data-price="7000"><div><b>Wedang jahe</b><small>Jahe bakar, gula batu</small></div><span class="p">7.000</span></div>
+</main>
+<footer data-label="Total pesanan"><a href="rekap.html">Lihat rekap</a><strong id="t">Rp 0</strong></footer>
+<script>
+const rp=n=>'Rp '+n.toLocaleString('id-ID'),q={};
+document.querySelectorAll('.i').forEach((e,i)=>{q[i]=0;const m=Object.assign(document.createElement('button'),{textContent:'−',className:'m',ariaLabel:'Kurangi'}),n=Object.assign(document.createElement('span'),{className:'q',textContent:'0'}),p=Object.assign(document.createElement('button'),{textContent:'+',ariaLabel:'Tambah'});
+const d=k=>{q[i]=Math.max(0,q[i]+k);n.textContent=q[i];let s=0;document.querySelectorAll('.i').forEach((x,j)=>s+=q[j]*x.dataset.price);t.textContent=rp(s)};m.onclick=()=>d(-1);p.onclick=()=>d(1);e.append(m,n,p)});
+</script></body></html>

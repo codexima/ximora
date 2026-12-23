@@ -1,0 +1,12 @@
+<!DOCTYPE html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Bagi tagihan</title><style>
+*{box-sizing:border-box}body{margin:0;background:#e9f7c9;color:#1c2b05;font:16px/1.5 Verdana,sans-serif}main{max-width:480px;margin:auto;padding:28px 20px}
+h1{margin:0 0 16px;font-size:30px;line-height:1.1}label{display:block;margin:14px 0 4px}input{width:100%;height:50px;border:2px solid #1c2b05;border-radius:8px;background:#fff;color:#1c2b05;font:700 20px Verdana,sans-serif;padding:0 12px}
+#o{background:#1c2b05;color:#e9f7c9;border-radius:8px;padding:18px;margin-top:22px}#o b{display:block;font-size:38px;line-height:1.1}
+</style></head><body><main><h1 data-label="Judul">Bagi tagihan</h1>
+<label for="a">Total tagihan (Rp)</label><input id="a" inputmode="numeric" value="284000">
+<label for="n">Berapa orang</label><input id="n" type="number" min="1" value="5">
+<!--EXTRA-->
+<div id="o" data-label="Hasil per orang">Masing-masing<b id="r"></b><span id="s"></span></div></main>
+<script>
+const rp=x=>'Rp '+Math.round(x).toLocaleString('id-ID');const go=()=>{const t=+a.value.replace(/\D/g,'')||0,p=Math.max(1,+n.value||1),k=self.step?+self.step.value:0,e=k?Math.ceil(t/p/k)*k:t/p;r.textContent=rp(e);s.textContent=k?'Lebihnya '+rp(e*p-t)+' buat tip':''};addEventListener('input',go);go();
+</script></body></html>

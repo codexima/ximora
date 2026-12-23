@@ -1,0 +1,14 @@
+<!DOCTYPE html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Anggaran bulanan</title><style>
+*{box-sizing:border-box}body{margin:0;background:#17324d;color:#fff;font:16px/1.5 Avenir,"Segoe UI",sans-serif}main{max-width:620px;margin:auto;padding:28px 20px 40px}
+h1{margin:0;font-size:30px;line-height:1.1}label{display:block;margin:18px 0 0}label span{display:flex;justify-content:space-between}input{width:100%;accent-color:#ffb8a3;height:32px}
+#left{font-size:46px;line-height:1;margin:18px 0 4px;font-weight:700}#bar{display:flex;height:34px;border-radius:6px;overflow:hidden;background:#fff3;margin:20px 0 8px}#bar i{display:block}
+.minus{color:#ffb8a3}
+</style></head><body><main><h1>Anggaran bulanan</h1>
+<div id="left"></div><div id="msg">sisa buat ditabung</div><div id="bar" data-label="Pembagian uang"></div><div id="f"></div></main>
+<script>
+const R=[['Uang masuk',1400,3000,'#fff'],['Kos dan listrik',420,1200,'#ffb8a3'],['Makan',380,1000,'#ffe08a'],['Transport dan pulsa',110,400,'#9fd8cb'],['Senang-senang',130,600,'#c9b6f2']];
+const won=n=>(n*1000).toLocaleString('id-ID')+' won';
+f.innerHTML=R.map((r,i)=>`<label data-label="${r[0]}"><span>${r[0]}<b id="b${i}"></b></span><input type="range" id="r${i}" min="0" max="${r[2]}" step="10" value="${r[1]}"></label>`).join('');
+const go=()=>{const v=R.map((_,i)=>+document.getElementById('r'+i).value);v.forEach((n,i)=>document.getElementById('b'+i).textContent=won(n));const s=v[0]-v.slice(1).reduce((a,b)=>a+b);left.textContent=won(s);left.className=s<0?'minus':'';msg.textContent=s<0?'kurang, ada yang perlu dipangkas':'sisa buat ditabung';bar.innerHTML=v.slice(1).map((n,i)=>`<i style="width:${v[0]?n/v[0]*100:0}%;background:${R[i+1][3]}"></i>`).join('')};
+f.oninput=go;go();
+</script></body></html>

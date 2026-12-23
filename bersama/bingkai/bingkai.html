@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Bingkai</title>
+<style>html,body{margin:0;height:100%;overflow:hidden;background:transparent}iframe{display:block;border:0;width:100%;height:100%}</style></head><body>
+<script nonce="__NONCE__">
+// Satu-satunya halaman yang bicara dengan app. Iframe baru dipasang SESUDAH app menyerahkan jalurnya, jadi tidak ada
+// halaman lain yang bisa menyerahkan jalur palsu lebih dulu, dan jalur yang datang belakangan tidak dilihat.
+const JENIS = new Set(["shown", "edit", "ask", "ready", "broken", "uji"]);
+let jalur = null, kanal = "", f = null;
+addEventListener("message", (e) => {
+  if (!jalur) {
+    if (!e.ports[0]) return;
+    const m = JSON.parse(e.data);
+    jalur = e.ports[0]; kanal = m.kanal;
+    f = document.createElement("iframe");
+    f.setAttribute("sandbox", "allow-scripts allow-downloads");
+    f.title = m.judul; f.src = m.src;
+    f.onload = () => jalur.postMessage(JSON.stringify({ jenis: "termuat" }));
+    document.body.append(f);
+    return;
+  }
+  if (e.source !== f.contentWindow) return;
+  const d = e.data;
+  if (!d || typeof d !== "object") return;
+  if (d.kind === "siap") return f.contentWindow.postMessage({ kind: "mulai", kanal }, "*");
+  if (d.nrArtifact !== kanal || !JENIS.has(d.kind)) return;
+  jalur.postMessage(JSON.stringify({ jenis: d.kind, isi: JSON.stringify(d).slice(0, 65536) }));
+});
+</script></body></html>
