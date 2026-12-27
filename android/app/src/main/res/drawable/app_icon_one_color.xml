@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Written by shared/draw.mjs. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+    <path android:strokeColor="#000000" android:strokeWidth="6.8" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M64 47C64 43.41 61.09 40.5 57.5 40.5C53.91 40.5 51 43.41 51 47C51 54.18 56.82 60 64 60C71.18 60 77 54.18 77 47C77 36.23 68.27 27.5 57.5 27.5C46.73 27.5 38 36.23 38 47L38 76.5" />
+    <path android:fillColor="#000000" android:pathData="M58.6 47C58.6 44.02 61.02 41.6 64 41.6C66.98 41.6 69.4 44.02 69.4 47C69.4 49.98 66.98 52.4 64 52.4C61.02 52.4 58.6 49.98 58.6 47Z" />
+    <path android:fillColor="#000000" android:pathData="M49.1 75.4C49.1 72.69 51.29 70.5 54 70.5C56.71 70.5 58.9 72.69 58.9 75.4C58.9 78.11 56.71 80.3 54 80.3C51.29 80.3 49.1 78.11 49.1 75.4Z" />
+    <path android:fillColor="#000000" android:pathData="M64.7 75.4C64.7 72.69 66.89 70.5 69.6 70.5C72.31 70.5 74.5 72.69 74.5 75.4C74.5 78.11 72.31 80.3 69.6 80.3C66.89 80.3 64.7 78.11 64.7 75.4Z" />
+</vector>

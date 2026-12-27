@@ -49,20 +49,22 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
-import id.paimon.app.R
 import id.paimon.app.ChatPlace
-import id.paimon.app.ui.PickRow
-import id.paimon.app.ui.AppIcon
-import id.paimon.app.ui.TopBar
-import id.paimon.app.ui.LocalPaimonColors
+import id.paimon.app.R
 import id.paimon.app.ui.AppButton
+import id.paimon.app.ui.AppIcon
 import id.paimon.app.ui.AppIconButton
+import id.paimon.app.ui.LocalPaimonColors
+import id.paimon.app.ui.Pakis
+import id.paimon.app.ui.PakisState
+import id.paimon.app.ui.PickRow
 import id.paimon.app.ui.RichText
+import id.paimon.app.ui.TopBar
+import id.paimon.core.Chat
+import id.paimon.core.Decision
 import id.paimon.core.Exchange
 import id.paimon.core.ToolApproval
 import id.paimon.core.TurnState
-import id.paimon.core.Chat
-import id.paimon.core.Decision
 import id.paimon.core.Workspace
 import kotlinx.coroutines.CancellationException
 
@@ -90,10 +92,10 @@ fun ChatScreen(p: Navigator, t: ChatPlace) {
         val session = workspace.chats.find { it.id == t.session }; var menu by remember { mutableStateOf(false) }; var confirming by remember { mutableStateOf(false) }
         TopBar(session?.title ?: "Obrolan baru", { AppIconButton(R.drawable.ic_back, "Kembali") { p.goBack() } }, workspace.projectName(t.agent)) {
             workspace.projects.find { it.id == t.agent }?.let { AppIconButton(R.drawable.ic_project, "Buka proyek ${it.name}") { p.goTo(Destination.project(it.id)) } }
-            Box { AppIconButton(R.drawable.ic_more, "Pilihan lain") { menu = true }; DropdownMenu(menu, { menu = false }, containerColor = w.raised) { DropdownMenuItem({ Text("Hapus obrolan") }, { menu = false; confirming = true }) } }
+            Box { AppIconButton(R.drawable.ic_more, "Pilihan lain") { menu = true }; DropdownMenu(menu, { menu = false }, containerColor = w.raised) { DropdownMenuItem({ Text("Hapus obrolan", color = w.danger) }, { menu = false; confirming = true }) } }
         }
-        if (confirming) AlertDialog({ confirming = false }, { AppButton("Hapus", main = true) { confirming = false; p.attempt { p.app.workspace.discard(t.session); p.goBack() } } }, dismissButton = { AppButton("Batal") { confirming = false } }, title = { Text("Hapus obrolan ini?") }, text = { Text("Isinya hilang dari Nouride juga, dan nggak bisa dibalikin.") })
-        if (!state.connected && state.message != null) Text("Lagi nyambung lagi. Yang sudah ada tetap bisa dibaca.", Modifier.fillMaxWidth().background(w.tile).padding(horizontal = 16.dp, vertical = 10.dp).semantics { liveRegion = LiveRegionMode.Polite }, style = MaterialTheme.typography.bodySmall)
+        if (confirming) AlertDialog({ confirming = false }, { AppButton("Hapus", danger = true) { confirming = false; p.attempt { p.app.workspace.discard(t.session); p.goBack() } } }, dismissButton = { AppButton("Batal") { confirming = false } }, title = { Text("Hapus obrolan ini?") }, text = { Text("Isinya hilang dari Nouride juga, dan nggak bisa dibalikin.") })
+        if (!state.connected && state.message != null) Row(Modifier.fillMaxWidth().background(w.tile).padding(horizontal = 16.dp, vertical = 8.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) { Pakis(PakisState.Offline, 48.dp); Text("Lagi nyambung lagi. Yang sudah ada tetap bisa dibaca.", Modifier.semantics { liveRegion = LiveRegionMode.Polite }, style = MaterialTheme.typography.bodySmall) }
         LazyColumn(Modifier.weight(1f).fillMaxWidth().testTag("chat-body"), listState, contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(24.dp)) {
             if (state.exchanges.isEmpty()) item { Text("Lagi dibuka…", color = w.muted) }
             items(state.exchanges, key = { it.id }) { g -> ExchangeView(p, t, o, g, g === last) }
@@ -112,12 +114,16 @@ private fun ExchangeView(p: Navigator, t: ChatPlace, o: Chat, g: Exchange, last:
         if (g.question.isNotEmpty()) SelectionContainer { Text(g.question, style = type.bodyLarge) }
     }
     if (g.steps.isNotEmpty()) StepsView(g)
-    if (g.answer.isNotEmpty()) RichText(g.answer) else if (g.state == TurnState.Running && g.steps.isEmpty()) Text("Lagi mikir…", color = w.muted, style = type.bodyMedium)
+    if (g.answer.isNotEmpty()) RichText(g.answer) else if (g.state == TurnState.Running && g.steps.isEmpty()) Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) { Pakis(PakisState.Working, 44.dp); Text("Lagi mikir…", color = w.muted, style = type.bodyMedium) }
+    if (g.asksNow) Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.Bottom) { Pakis(PakisState.Asking, 56.dp); Text("Agent butuh izinmu.", color = w.muted, style = type.bodyMedium) }
     g.approvals?.let { ApprovalCard(it, g.state == TurnState.Running) { decision -> p.attempt { o.respond(it.id, decision) } } }
-    g.artifact.forEach { a -> PickRow(Workspace.prettify(a.name), if (a.path.endsWith(".md")) "Tulisan" else if (a.path.endsWith(".csv")) "Tabel" else "Halaman, ketuk buat buka", Modifier.border(1.dp, w.hairline, RoundedCornerShape(16.dp)), seed = a.id) { p.goTo(Destination.artifact(a, Workspace.prettify(a.name), t)) } }
+    g.artifact.forEach { a -> PickRow(Workspace.prettify(a.name), if (a.path.endsWith(".md")) "Tulisan" else if (a.path.endsWith(".csv")) "Tabel" else "Halaman, ketuk buat buka", Modifier.border(1.dp, w.hairline, RoundedCornerShape(16.dp)), seed = p.app.workspace.tileSeed(t.agent), sketchOf = if (a.path.endsWith(".md")) "Tulisan" else if (a.path.endsWith(".csv")) "Tabel" else "Halaman") { p.goTo(Destination.artifact(a, Workspace.prettify(a.name), t)) } }
     if (last && g.choices.isNotEmpty()) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) { g.choices.forEach { x -> AppButton(x) { p.attempt { o.send(x) } } } }
-    when (g.state) { TurnState.Failed -> "Berhenti karena gagal. ${g.failureText.orEmpty()}"; TurnState.Stopped -> "Dihentikan"; else -> null }?.let { Text(it, color = w.accent, style = type.bodyMedium) }
+    when (g.state) { TurnState.Failed -> "Berhenti karena gagal. ${g.failureText.orEmpty()}"; TurnState.Stopped -> "Dihentikan"; else -> null }?.let { Text(it, color = if (g.state == TurnState.Failed) w.danger else w.muted, style = type.bodyMedium) }
 }
+
+/** An approval is on screen and still waits for an answer. */
+private val Exchange.asksNow get() = state == TurnState.Running && approvals?.let { it.decision == null } == true
 
 /** One short line, with the details on tap. */
 @Composable
@@ -125,8 +131,8 @@ private fun StepsView(g: Exchange) {
     val w = LocalPaimonColors.current; val type = MaterialTheme.typography; var expanded by rememberSaveable(g.id) { mutableStateOf(false) }; val s = g.steps.last(); val progress = g.busy?.substringAfter("· ")
     val summaryLine = when { g.state == TurnState.Running && progress != null -> "${s.text}, $progress"; g.state == TurnState.Running -> s.text; else -> "${g.steps.size} langkah" + if (g.steps.any { it.state == TurnState.Failed }) ", ada yang gagal" else "" }
     Column {
-        Row(Modifier.clip(RoundedCornerShape(12.dp)).clickable(role = Role.Button, onClickLabel = if (expanded) "Tutup rincian" else "Lihat rincian") { expanded = !expanded }.heightIn(min = 48.dp).padding(end = 8.dp), Arrangement.spacedBy(6.dp), Alignment.CenterVertically) { Text(summaryLine, Modifier.weight(1f, false), color = w.muted, style = type.bodyMedium, maxLines = 2, overflow = TextOverflow.Ellipsis); AppIcon(if (expanded) R.drawable.ic_expand else R.drawable.ic_forward, color = w.muted, iconSize = 16.dp) }
-        if (expanded) Column(Modifier.clip(RoundedCornerShape(14.dp)).background(w.tile).fillMaxWidth().padding(14.dp), Arrangement.spacedBy(10.dp)) { g.steps.forEach { l -> Column { Text(l.text + when (l.state) { TurnState.Failed -> ", gagal"; TurnState.Running -> ", lagi jalan"; else -> "" }, color = if (l.state == TurnState.Failed) w.accent else w.ink, style = type.bodyMedium); l.detail?.let { Text(it, color = w.muted, style = type.bodySmall) } } } }
+        Row(Modifier.clip(RoundedCornerShape(12.dp)).clickable(role = Role.Button, onClickLabel = if (expanded) "Tutup rincian" else "Lihat rincian") { expanded = !expanded }.heightIn(min = 48.dp).padding(end = 8.dp), Arrangement.spacedBy(6.dp), Alignment.CenterVertically) { if (g.state == TurnState.Running && !g.asksNow) Pakis(PakisState.Working, 44.dp, Modifier.padding(end = 4.dp)); Text(summaryLine, Modifier.weight(1f, false), color = w.muted, style = type.bodyMedium, maxLines = 2, overflow = TextOverflow.Ellipsis); AppIcon(if (expanded) R.drawable.ic_expand else R.drawable.ic_forward, color = w.muted, iconSize = 16.dp) }
+        if (expanded) Column(Modifier.clip(RoundedCornerShape(14.dp)).background(w.tile).fillMaxWidth().padding(14.dp), Arrangement.spacedBy(10.dp)) { g.steps.forEach { l -> Column { Text(l.text + when (l.state) { TurnState.Failed -> ", gagal"; TurnState.Running -> ", lagi jalan"; else -> "" }, color = if (l.state == TurnState.Failed) w.danger else w.ink, style = type.bodyMedium); l.detail?.let { Text(it, color = w.muted, style = type.bodySmall) } } } }
     }
 }
 

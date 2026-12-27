@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { ArrowDown, BookOpen, Brain, Check, ChevronRight, Copy, File as FileIcon, Info, MousePointerClick, PencilLine, Search, ShieldQuestion, Terminal } from "lucide-preact";
 import { modelName, type Artifact, type Chat, type Engine, type Pointed, type Step, type Turn } from "../engine/types";
-import { Markdown, seconds } from "./bits";
+import { Markdown, Pakis, seconds } from "./bits";
 import { Composer } from "./Composer";
 import { Thumb } from "./Frame";
 
@@ -13,12 +13,12 @@ function Steps({ turn }: { turn: Turn }) {
   const [, tick] = useState(0);
   useEffect(() => { if (!live) return; const t = setInterval(() => tick((n) => n + 1), 1000); return () => clearInterval(t); }, [live]);
   const now = turn.steps.at(-1);
-  if (!turn.steps.length) return live && !turn.reply ? <p className="work"><i className="dot" />{turn.now ?? "Lagi mikir"}</p> : null;
+  if (!turn.steps.length) return live && !turn.reply ? <p className="work"><Pakis is="working" size={44} />{turn.now ?? "Lagi mikir"}</p> : null;
   const took = seconds((turn.endedAt ?? Date.now()) - turn.startedAt);
   return (
     <div className="steps">
       <button type="button" className="work" aria-expanded={open} onClick={() => setOpen(!open)}>
-        {live && <i className="dot" />}
+        {live && !(turn.approval && !turn.approval.answer) && <Pakis is="working" size={44} />}
         <span>{live && now?.state === "run" ? <>{now.text}{(turn.now ?? now.detail) && <small> · {turn.now ?? now.detail}</small>}</> : `${turn.steps.length} langkah, ${took}`}</span>
         <ChevronRight size={16} class={open ? "down" : ""} />
       </button>
@@ -51,6 +51,7 @@ function TurnView({ turn, chat, engine, artifacts, open, onOpen }: { turn: Turn;
       <div className="theirs">
         <Steps turn={turn} />
         {turn.steers?.map((s, i) => <div className="mine steer" key={i}><p>{s}</p><small>Disisipkan selagi kerja</small></div>)}
+        {ap && !ap.answer && live && <p className="plea"><Pakis is="asking" size={52} />Agent butuh izinmu.</p>}
         {ap && (
           <section className="ask" aria-label="Minta izin">
             <h3><ShieldQuestion size={20} />{ap.title}</h3>

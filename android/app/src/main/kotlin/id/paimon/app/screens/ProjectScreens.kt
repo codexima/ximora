@@ -43,27 +43,28 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import id.paimon.app.R
 import id.paimon.app.ChatPlace
-import id.paimon.app.ui.PickRow
-import id.paimon.app.ui.AppIcon
-import id.paimon.app.ui.TopBar
-import id.paimon.app.ui.LocalPaimonColors
-import id.paimon.app.ui.TilePattern
+import id.paimon.app.R
 import id.paimon.app.ui.AppButton
+import id.paimon.app.ui.AppIcon
 import id.paimon.app.ui.AppIconButton
+import id.paimon.app.ui.EmptyState
+import id.paimon.app.ui.LocalPaimonColors
+import id.paimon.app.ui.PickRow
 import id.paimon.app.ui.RichText
-import id.paimon.core.ProjectContents
+import id.paimon.app.ui.TilePattern
+import id.paimon.app.ui.TopBar
 import id.paimon.core.ArtifactCard
+import id.paimon.core.ProjectContents
 
 @Composable
 fun ProjectList(p: Navigator) {
-    val contents by p.app.workspace.contents.collectAsStateWithLifecycle(); val w = LocalPaimonColors.current
+    val contents by p.app.workspace.contents.collectAsStateWithLifecycle()
     Column(Modifier.fillMaxSize()) {
         TopBar("Proyek", { Spacer(Modifier.width(8.dp)) }) { AppIconButton(R.drawable.ic_add, "Bikin proyek") { p.goTo(Destination("new-project")) } }
         LazyColumn(Modifier.fillMaxSize().padding(horizontal = 8.dp).testTag("projects")) {
             items(contents.projects, key = { it.id }) { x -> PickRow(x.name, listOf(x.caption, "${contents.chatsIn(x.id).size} obrolan").filter { it.isNotEmpty() }.joinToString("\n"), seed = x.id) { p.goTo(Destination.project(x.id)) } }
-            item { Column(Modifier.padding(8.dp), Arrangement.spacedBy(12.dp)) { if (contents.ready && contents.projects.isEmpty()) Text("Satu proyek menampung obrolan, file, dan instruksinya sendiri.", color = w.muted); AppButton("Bikin proyek", icon = R.drawable.ic_add) { p.goTo(Destination("new-project")) } } }
+            item { Column(Modifier.padding(8.dp), Arrangement.spacedBy(12.dp)) { if (contents.ready && contents.projects.isEmpty()) EmptyState("Satu proyek menampung obrolan, file, dan instruksinya sendiri."); AppButton("Bikin proyek", icon = R.drawable.ic_add) { p.goTo(Destination("new-project")) } } }
         }
     }
 }
@@ -118,7 +119,7 @@ fun NewProject(p: Navigator) {
 }
 
 @Composable
-fun GalleryCard(p: Navigator, a: ArtifactCard, project: String?) = PickRow(a.title, listOfNotNull(a.kind, project).joinToString(", "), seed = a.page.id) { p.goTo(Destination.artifact(a.page, a.title)) }
+fun GalleryCard(p: Navigator, a: ArtifactCard, project: String?) = PickRow(a.title, listOfNotNull(a.kind, project).joinToString(", "), seed = p.app.workspace.tileSeed(a.page.agent), sketchOf = a.kind) { p.goTo(Destination.artifact(a.page, a.title)) }
 
 @Composable
 fun Gallery(p: Navigator) {
@@ -128,7 +129,7 @@ fun Gallery(p: Navigator) {
         TopBar("Artifacts", { Spacer(Modifier.width(8.dp)) })
         LazyColumn(Modifier.fillMaxSize().padding(horizontal = 8.dp).testTag("gallery")) {
             items(workspace.artifact, key = { it.page.id }) { GalleryCard(p, it, workspace.projectName(it.page.agent)) }
-            if (workspace.artifact.isEmpty()) item { Text(if (ready) "Belum ada artifact. Minta agent bikin sesuatu di obrolan, nanti kumpul di sini." else "Lagi diambil…", Modifier.padding(8.dp), color = LocalPaimonColors.current.muted) }
+            if (workspace.artifact.isEmpty()) item { if (ready) EmptyState("Belum ada artifact. Minta agent bikin sesuatu di obrolan, nanti kumpul di sini.") else Text("Lagi diambil…", Modifier.padding(8.dp), color = LocalPaimonColors.current.muted) }
         }
     }
 }

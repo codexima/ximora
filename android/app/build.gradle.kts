@@ -13,7 +13,7 @@ android {
     if (keystore != null) signingConfigs.getByName("debug") { storeFile = file(keystore); storePassword = System.getenv("PAIMON_KEYSTORE_PASSWORD"); keyAlias = System.getenv("PAIMON_KEY_ALIAS"); keyPassword = System.getenv("PAIMON_KEYSTORE_PASSWORD") }
     buildFeatures { compose = true; buildConfig = true }
     compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
-    sourceSets.named("main") { assets.directories += "../../shared/frame" }
+    sourceSets.named("main") { assets.directories += listOf("../../shared/frame", "../../shared/art") }
     packaging { resources.excludes += setOf("META-INF/{AL2.0,LGPL2.1}", "META-INF/versions/9/previous-compilation-data.bin") }
     lint { warningsAsErrors = false; abortOnError = true; disable += setOf("OldTargetApi", "GradleDependency") }
 }

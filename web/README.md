@@ -22,5 +22,5 @@ The browser tests need `npm install` in `test/e2e` (puppeteer-core and @sparticu
 - `src/ui/`: the interface, written with Preact.
 - `docs/CONNECTION-PLAN.md`: the first plan. The PAIMON TSD replaces it.
 
-The name, mark and tile pattern are original. Plus Jakarta Sans (OFL), Lucide icons (ISC), Preact and marked (MIT), DOMPurify (MPL-2.0/Apache-2.0).
+The mark, the tiles and the mascot are original. Plus Jakarta Sans (OFL), Lucide icons (ISC), Preact and marked (MIT), DOMPurify (MPL-2.0/Apache-2.0).
 No Nouride code is copied here.

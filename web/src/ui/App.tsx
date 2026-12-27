@@ -1,7 +1,7 @@
 import { useEffect, useState } from "preact/hooks";
 import { Ellipsis, Folder, Map as MapIcon, PanelLeft, Pin, Search, Shapes, SquarePen, Trash2, X } from "lucide-preact";
 import type { Chat, Engine, FileRef, Pointed } from "../engine/types";
-import { Mark, Pop, Tile, ago, go, keepPlace, route, useStore } from "./bits";
+import { Mark, Pakis, Pop, Tile, ago, go, keepPlace, route, useStore } from "./bits";
 import { ArtifactPanel } from "./ArtifactPanel";
 import { RemotePanel } from "./RemotePanel";
 import { ChatView } from "./Chat";
@@ -45,7 +45,7 @@ export function App({ engine }: { engine: Engine }) {
           {!home && <button type="button" className="icon opener" aria-label="Obrolan baru" title="Obrolan baru" onClick={() => go("")}><SquarePen size={20} /></button>}
           {chat && <Pop label="Menu obrolan" className="icon" align="right" button={<Ellipsis size={21} />}>{(close) => <ChatMenu chat={chat} engine={engine} close={close} gone={() => go("")} />}</Pop>}
         </header>
-        {state.offline && <p className="offline" role="status">Lagi nyambung lagi. Yang sudah ada tetap bisa dibaca.</p>}
+        {state.offline && <p className="offline" role="status"><Pakis is="offline" size={44} />Lagi nyambung lagi. Yang sudah ada tetap bisa dibaca.</p>}
         {chat ? <ChatView key={chat.id} chat={chat} engine={engine} open={art?.id} onOpen={show} pointed={pointed} onUnpoint={() => setPointed(undefined)} />
           : project ? <div className="scroll"><ProjectPage key={project.id} engine={engine} project={project} /></div>
           : at === "proyek" ? <div className="scroll"><ProjectsPage engine={engine} /></div>
@@ -62,7 +62,7 @@ export function App({ engine }: { engine: Engine }) {
 function Door({ state, engine }: { state: "loading" | "gate" | "login" | "down"; engine: Engine }) {
   const again = () => (engine.retry ? engine.retry() : location.reload());
   return (
-    <div className="door"><Mark size={56} />
+    <div className="door">{state === "down" ? <Pakis is="offline" size={132} /> : <Mark size={56} />}
       {state === "loading" ? <p>Lagi nyambung ke Nouride…</p>
         // A full page reload, because Access only takes page navigations to its login.
         : state === "gate" ? <><h1>Masuk lagi lewat Cloudflare</h1><p>Login Access-nya habis. Tulisan yang belum terkirim tetap tersimpan di perangkat ini.</p><div className="acts"><button type="button" className="main" onClick={() => { keepPlace(); location.reload(); }}>Masuk lagi</button></div></>
@@ -90,7 +90,7 @@ function Home({ engine }: { engine: Engine }) {
     <div className="scroll home">
       <div className="awning"><Tile seed="paimon" scale={56} /></div>
       <div className="col">
-        <h1>Bismillah, mulai dari mana?</h1>
+        <div className="hello"><Pakis is="hello" size={96} /><h1>Bismillah, mulai dari mana?</h1></div>
         <Composer id="new" placeholder="Tulis apa aja" models={models[pid ?? ""] ?? []} efforts={efforts} prototype={engine.prototype} model={pick.model ?? own} effort={pick.effort ?? (engine.prototype ? "medium" : "")} onModel={(m, e) => setPick({ ...(m !== own ? { model: m } : {}), ...(e ? { effort: e } : {}) })} onSend={(o) => send(o.text, o.files)}
           project={project} projects={projects} onProject={pickProject} />
         {engine.prototype && <><ul className="starts">{START.map((s) => <li key={s}><button type="button" onClick={() => send(s)}>{s}</button></li>)}</ul>
@@ -125,7 +125,7 @@ function Sidebar({ chats, engine, at, open, onHide }: { chats: Chat[]; engine: E
       <div className="chats">
         {pinned.length > 0 && <><h2>Disematkan</h2><ul>{pinned.map(row)}</ul></>}
         {rest.length > 0 && <><h2>Terbaru</h2><ul>{rest.map(row)}</ul></>}
-        {!found.length && <p>{q ? "Nggak ketemu. Coba kata lain." : "Belum ada obrolan."}</p>}
+        {!found.length && (q ? <p>Nggak ketemu. Coba kata lain.</p> : <div className="nothing"><Pakis is="empty" size={84} /><p>Belum ada obrolan.</p></div>)}
       </div>
       {engine.prototype && <button type="button" className="nav foot" aria-current={at === "peta" ? "page" : undefined} onClick={() => go("peta")}><MapIcon size={19} />Peta fitur</button>}
     </nav>

@@ -1,5 +1,5 @@
 tunnel: ID_TUNNEL
-credentials-file: /etc/cloudflared/paimon.json
+credentials-file: /etc/cloudflared-paimon/paimon.json
 
 originRequest:
   access:

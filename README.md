@@ -11,7 +11,7 @@ Everything here has only been tested against a fake server. Nothing is connected
 - `android/`: the Android app. `core/` is plain Kotlin (sign-in, event stream, event reducer, projects and the fake server), `app/` holds the Jetpack Compose screens.
 - `web/`: the web client, built with Preact into static files.
 - `vps/`: file server and tunnel settings for the web client, without secrets.
-- `shared/`: what both clients use. `colors.json` is the palette, `cases/` holds sample Nouride events with their expected results, and `frame/frame.html` is the only page that hosts artifacts inside the app.
+- `shared/`: what both clients use. `colors.json` is the palette, `draw.mjs` holds every drawing (the mark, the tiles, the artifact pictures and Pakis) and writes `art/shapes.json` for both clients, `cases/` holds sample Nouride events with their expected results, and `frame/frame.html` is the only page that hosts artifacts inside the app.
 
 The interface is in Indonesian. The app is always written as PAIMON, and Nouride's main agent is shown as "agent utama", so the two don't get mixed up.
 
@@ -28,11 +28,11 @@ The earlier trial app, "Serambi Coba", has a different application id, so it sta
 ```bash
 cd android && ./gradlew :core:test :app:assembleDebug   # needs JDK 21 and the Android SDK
 cd web && npm ci && npm test && npm run build:nouride
-node shared/check.mjs                                   # web and app use the same colors
+node shared/check.mjs                                   # web and app use the same colors and drawings
 ```
 
 The emulator tests (`ScreensTest.kt`) run when a commit message contains `[screens]`, or from the **Run workflow** button. Private repositories have a monthly quota of Actions minutes, so they don't run on every commit.
 
 ## Third-party licenses
 
-Plus Jakarta Sans (OFL, see `android/licenses/`), Lucide icons (ISC), Preact and marked (MIT), DOMPurify (MPL-2.0/Apache-2.0), OkHttp, Kotlin and AndroidX (Apache-2.0). No Nouride code is copied here. The name and mark are not related to any game character.
+Plus Jakarta Sans (OFL, see `android/licenses/`), Lucide icons (ISC), Preact and marked (MIT), DOMPurify (MPL-2.0/Apache-2.0), OkHttp, Kotlin and AndroidX (Apache-2.0). No Nouride code is copied here. The mark, the tiles and Pakis, the mascot, are original drawings and show no game character.

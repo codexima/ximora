@@ -47,6 +47,9 @@ class Workspace(private val nouride: Nouride) {
         return ArtifactCard(t.pages.firstOrNull()?.let { h.copy(path = it.path) } ?: h, t.title ?: prettify(h.name), if (t.pages.size > 1) "$kind, ${t.pages.size} halaman" else kind)
     }
 
+    /** What a project's tile is drawn from. Outside every project it is PAIMON's own tile. */
+    fun tileSeed(agent: String) = agent.takeIf { contents.value.projectName(it) != null } ?: "paimon"
+
     suspend fun openProject(id: String): ProjectContents = coroutineScope {
         val instructions = async { nouride.files(id, "SOUL.md") }; val notes = async { nouride.files(id, "MEMORY.md") }
         val files = async { knowledge(id)?.let { nouride.listDocuments(it) }.orEmpty() }

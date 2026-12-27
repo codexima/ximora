@@ -2,36 +2,47 @@ import { useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } fro
 import type { ComponentChildren } from "preact";
 import { marked } from "marked";
 import DOMPurify from "dompurify";
+import drawings from "../../../shared/art/shapes.json";
 
-export function Mark({ size = 28 }: { size?: number }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 32 32" aria-hidden="true">
-      <path d="M2 12 16 3l14 9v3H2z" fill="#ff8fab" />
-      <path d="M4 17h24v12h-4v-5a4 4 0 0 0-8 0v5h0v-5a4 4 0 0 0-8 0v5H4z" fill="currentColor" />
-    </svg>
-  );
-}
+/** Drawn by shared/draw.mjs, and used by the app too. `w` makes a shape a line; `hop` is a dot's turn to jump. */
+interface Shape { c: string; d: string; w?: number; dash?: number[]; alpha?: number; hop?: number }
+const { mark, tiles, pictures, pakis } = drawings as unknown as {
+  mark: { box: number[]; shapes: Shape[]; small: Shape[] }; tiles: { colors: string[][]; patterns: Shape[][] };
+  pictures: Record<"page" | "text" | "table" | "picture", Shape[]>; pakis: Record<PakisState, Shape[]> & { box: number[]; colors: Record<string, [string, string]> };
+};
+const Shapes = ({ of, color }: { of: Shape[]; color(role: string): string }) => <>{of.map((s, i) => (
+  <path key={i} d={s.d} className={s.hop === undefined ? undefined : "hop"} style={{ ...(s.w ? { fill: "none", stroke: color(s.c), strokeWidth: s.w } : { fill: color(s.c) }), ...(s.hop === undefined ? {} : { "--turn": s.hop }) }} strokeLinecap={s.dash ? "butt" : "round"} strokeLinejoin="round" strokeDasharray={s.dash?.join(" ")} opacity={s.alpha} />
+))}</>;
 
-const PALETTES = [["#0f3d42", "#ff8fab", "#ffe3b0"], ["#7a1f3d", "#ffc2d1", "#8fd3c8"], ["#1f3a7a", "#ffd166", "#f4f7ff"], ["#5b3a0e", "#ffcf5c", "#fff3d6"], ["#233b1c", "#d8ec8f", "#ff9f7a"]];
+/** The logo. Its dot is you, its spiral is memory, and the row at its foot is the agents. */
+export const Mark = ({ size = 28 }: { size?: number }) => (
+  <svg width={size} height={size} viewBox={mark.box.join(" ")} aria-hidden="true"><Shapes of={size < 32 ? mark.small : mark.shapes} color={(c) => (c === "main" ? "currentColor" : c === "you" ? "var(--roof)" : "var(--accent)")} /></svg>
+);
+
+export type PakisState = "hello" | "working" | "asking" | "offline" | "empty";
+/** Pakis, the mascot. It only decorates: the words next to it always say the same thing. */
+export const Pakis = ({ is, size }: { is: PakisState; size: number }) => (
+  <svg className="pakis" width={size} height={Math.round((size * pakis.box[3]!) / pakis.box[2]!)} viewBox={pakis.box.join(" ")} aria-hidden="true"><Shapes of={pakis[is]} color={(c) => `light-dark(${pakis.colors[c]!.join(",")})`} /></svg>
+);
+
 const hash = (s: string) => [...s].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7);
 
 /** The tile pattern, different for each project and always the same for the same one. */
 export function Tile({ seed, scale = 40, className }: { seed: string; scale?: number; className?: string }) {
-  const h = seed === "paimon" ? 0 : hash(seed), [a, b, c] = PALETTES[h % PALETTES.length]!, kind = (h >>> 4) % 3, id = `tegel-${seed.replace(/\W/g, "")}-${scale}`;
+  const h = seed === "paimon" ? 0 : hash(seed), [a, b, c] = tiles.colors[h % 4]!, id = `tile-${seed.replace(/\W/g, "")}-${scale}`;
   return (
     <svg className={className} aria-hidden="true" width="100%" height="100%">
-      <pattern id={id} width={scale} height={scale} patternUnits="userSpaceOnUse">
-        <g transform={`scale(${scale / 40})`}>
-          <rect width="40" height="40" fill={a} />
-          {kind === 0 && <><path d="M0 0a20 20 0 0 0 20 20A20 20 0 0 0 0 0M40 0a20 20 0 0 1-20 20A20 20 0 0 1 40 0M0 40a20 20 0 0 1 20-20A20 20 0 0 1 0 40M40 40a20 20 0 0 0-20-20A20 20 0 0 0 40 40" fill={b} /><circle cx="20" cy="20" r="4" fill={c} /></>}
-          {kind === 1 && <><path d="M20 2 38 20 20 38 2 20z" fill={b} /><path d="M20 11 29 20 20 29 11 20z" fill={a} /><circle cx="0" cy="0" r="7" fill={c} /><circle cx="40" cy="0" r="7" fill={c} /><circle cx="0" cy="40" r="7" fill={c} /><circle cx="40" cy="40" r="7" fill={c} /></>}
-          {kind === 2 && <><circle cx="0" cy="0" r="18" fill={b} /><circle cx="40" cy="40" r="18" fill={b} /><circle cx="0" cy="0" r="9" fill={a} /><circle cx="40" cy="40" r="9" fill={a} /><circle cx="40" cy="0" r="8" fill={c} /><circle cx="0" cy="40" r="8" fill={c} /></>}
-        </g>
-      </pattern>
+      <pattern id={id} width={scale} height={scale} patternUnits="userSpaceOnUse"><g transform={`scale(${scale / 40})`}><rect width="40" height="40" fill={a} /><Shapes of={tiles.patterns[(h >>> 4) % 4]!} color={(r) => (r === "b" ? b! : c!)} /></g></pattern>
       <rect width="100%" height="100%" fill={`url(#${id})`} />
     </svg>
   );
 }
+
+/** The picture for an artifact without a preview: its project's tile, and a sketch of its kind. `kind` is the word on the card. */
+export const Sketch = ({ seed, kind }: { seed: string; kind: string }) => (
+  <svg viewBox="0 0 96 72" preserveAspectRatio="xMidYMid slice" width="100%" height="100%" aria-hidden="true"><rect width="96" height="72" fill="#fff" /><svg width="24" height="72"><Tile seed={seed} scale={24} /></svg>
+    <Shapes of={pictures[/^Tabel/.test(kind) ? "table" : /^(Tulisan|PDF)/.test(kind) ? "text" : /^(Gambar|Video)/.test(kind) ? "picture" : "page"]} color={(c) => c} /></svg>
+);
 
 /** An input that has just appeared is ready to type in. */
 export const focus = (e: HTMLElement | null) => { e?.focus(); };

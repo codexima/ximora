@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef } from "preact/hooks";
 import type { Artifact } from "../engine/types";
-import { Tile } from "./bits";
+import { Sketch } from "./bits";
 
 export type FrameMode = "view" | "edit" | "point";
 const SCRIPT = /<script\b[\s\S]*?<\/script>/gi;
@@ -63,5 +63,5 @@ export function Frame({ html, title, mode, onGo, onPoint, onDirty, onHtml, handl
 
 /** The small picture on a card. In Nouride this is preview.png through GET /artifacts/picture. */
 export const Thumb = ({ a, html }: { a: Artifact; html?: string }) => (
-  <span className="thumb" aria-hidden="true">{html !== undefined ? <iframe tabIndex={-1} title="" sandbox="allow-scripts" scrolling="no" srcdoc={html} loading="lazy" /> : a.remote?.picture ? <img src={a.remote.picture} alt="" loading="lazy" /> : <Tile seed={a.id} />}</span>
+  <span className="thumb" aria-hidden="true">{html !== undefined ? <iframe tabIndex={-1} title="" sandbox="allow-scripts" scrolling="no" srcdoc={html} loading="lazy" /> : a.remote?.picture ? <img src={a.remote.picture} alt="" loading="lazy" /> : <Sketch seed={a.projectId ?? "paimon"} kind={a.kind} />}</span>
 );

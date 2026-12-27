@@ -51,15 +51,16 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import id.paimon.app.ChatPlace
 import id.paimon.app.PaimonApplication
 import id.paimon.app.R
-import id.paimon.app.ChatPlace
-import id.paimon.app.ui.PickRow
-import id.paimon.app.ui.AppIcon
-import id.paimon.app.ui.AppMark
-import id.paimon.app.ui.LocalPaimonColors
 import id.paimon.app.ui.AppButton
+import id.paimon.app.ui.AppIcon
 import id.paimon.app.ui.AppIconButton
+import id.paimon.app.ui.AppMark
+import id.paimon.app.ui.EmptyState
+import id.paimon.app.ui.LocalPaimonColors
+import id.paimon.app.ui.PickRow
 import id.paimon.core.ArtifactPage
 import id.paimon.core.WireSession
 import kotlinx.coroutines.CancellationException
@@ -147,7 +148,7 @@ private fun ChatList(p: Navigator) {
         }
         val entries = found ?: if (search.isBlank()) contents.chats else contents.chats.filter { it.title.orEmpty().contains(search.trim(), true) }
         LazyColumn(Modifier.weight(1f).padding(horizontal = 8.dp).testTag("chat-list")) {
-            if (entries.isEmpty()) item { Text(if (search.isBlank()) (if (contents.ready) "Belum ada obrolan. Mulai yang pertama dari tombol di atas." else "Lagi diambil…") else "Nggak ada yang cocok.", Modifier.padding(12.dp), color = w.muted, style = type.bodyMedium) }
+            if (entries.isEmpty()) item { if (search.isBlank() && contents.ready) EmptyState("Belum ada obrolan. Mulai yang pertama dari tombol di atas.") else Text(if (search.isBlank()) "Lagi diambil…" else "Nggak ada yang cocok.", Modifier.padding(12.dp), color = w.muted, style = type.bodyMedium) }
             items(entries, key = { it.id }) { s -> PickRow(s.title ?: "Obrolan baru", if (s.running) "Lagi kerja" else listOfNotNull(contents.projectName(s.agentId), timeAgo(s.updatedAt)).joinToString(", "), seed = s.agentId.takeIf { contents.projectName(it) != null } ?: "paimon") { p.goTo(Destination.chat(ChatPlace.from(s))) } }
         }
     }
