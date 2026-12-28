@@ -207,6 +207,12 @@ class ScreensTest(private val theme: String) {
         tapText("Belajar Korea"); app.onNodeWithTag("message-input").performTextInput("draf"); capture("08-draft"); tapIcon("Kembali")
         tapText("Beda RAM dan swap"); tapIcon("Pilihan lain"); waitForText("Hapus obrolan"); capture("09-chat-menu"); tapText("Hapus obrolan"); waitForText("Hapus obrolan ini?"); capture("09-delete-dialog"); tapText("Batal")
     }
+    /** The practice server also holds an agent that wasn't made here, and chats in Telegram. None of them may show. */
+    @Test fun otherAgentsStayOut() {
+        fun none(screen: String) { app.waitForIdle(); onScreen().filter { "ustaka" in it || "Telegram" in it }.let { assertTrue("$screen shows $it", it.isEmpty()) } }
+        waitForText("Beda RAM dan swap"); none("chats"); app.onNodeWithTag("search").performTextInput("soto"); Thread.sleep(1500); none("search"); tab("Proyek"); waitForText("Belajar Korea"); none("projects"); tab("Artifacts"); waitForText("Kosakata minggu 1"); none("gallery")
+        tab("Obrolan"); tapText("Obrolan baru"); waitForText("Mulai dari mana?"); tapText("Tanpa proyek"); waitForText("Belajar Korea"); none("project menu")
+    }
     @Test fun projectsAndGallery() {
         tab("Proyek"); waitForText("Warung Mbok Sri"); capture("10-projects"); tapText("Warung Mbok Sri"); waitForText("Obrolan baru di proyek ini"); waitForText("Menu warung"); waitForText("Kamu bantu urus"); capture("11-project")
         app.onNode(hasText("Ubah") and hasClickAction()).performScrollTo(); capture("11-project-lower"); tapText("Ubah"); app.onNodeWithTag("edit-instructions").performScrollTo(); capture("11-project-editing")

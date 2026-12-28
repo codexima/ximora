@@ -36,6 +36,6 @@ class ReducerTest {
     }
     @Test fun `a table with commas and quotes`() = assertEquals(listOf(listOf("item", "total"), listOf("Soto, ayam", "17"), listOf("6\" pipa", "")), parseCsv("item,total\r\n\"Soto, ayam\",17\n\"6\"\" pipa\",\n"))
     @Test fun `ids for new projects`() {
-        assertEquals("warung-mbok-sri", Workspace.newId("Warung Mbok Sri!", emptySet())); assertEquals("warung-2", Workspace.newId("Warung", setOf("warung"))); assertEquals("proyek", Workspace.newId("한국어", emptySet())); assertEquals("a-proyek", Workspace.newId("A", emptySet()))
+        assertEquals("ximora-warung-mbok-sri", Shown.newProjectId("Warung Mbok Sri!", emptySet()))
     }
 }

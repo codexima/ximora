@@ -22,7 +22,8 @@ export function ArtifactsPage({ engine }: { engine: Engine }) {
   const { artifacts, projects } = engine.get();
   const [q, setQ] = useState("");
   useEffect(() => engine.openGallery(), []);
-  const list = artifacts.filter((a) => `${a.name} ${kindOf(a)} ${projects.find((p) => p.id === a.projectId)?.name ?? ""}`.toLowerCase().includes(q.toLowerCase())).sort((a, b) => (b.updatedAt ?? 0) - (a.updatedAt ?? 0));
+  // A chat may show a card from an agent that is hidden. The card opens, but the gallery is for what is shown here.
+  const list = artifacts.filter((a) => a.projectId === null || projects.some((p) => p.id === a.projectId)).filter((a) => `${a.name} ${kindOf(a)} ${projects.find((p) => p.id === a.projectId)?.name ?? ""}`.toLowerCase().includes(q.toLowerCase())).sort((a, b) => (b.updatedAt ?? 0) - (a.updatedAt ?? 0));
   return (
     <div className="page"><div className="head"><h1>{t("Artifacts")}</h1><input id="search-artifacts" type="search" placeholder={t("Search artifacts")} aria-label={t("Search artifacts")} value={q} onInput={(e) => setQ(e.currentTarget.value)} /></div>
       {list.length ? <Gallery list={list} projects={projects} /> : q ? <p className="empty">{t("No artifact matches “{q}”.", { q })}</p> : <div className="nothing"><Mascot is="empty" size={120} /><p>{t("No artifacts yet. Ask the agent to make something in a chat, and it will show up here.")}</p></div>}</div>

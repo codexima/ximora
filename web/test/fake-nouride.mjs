@@ -18,9 +18,9 @@ const sha = (s) => createHash("sha256").update(s).digest("hex"), sleep = (ms) =>
 const CSP = /Content-Security-Policy "([^"]+)"/.exec(readFileSync(join(here, "../../vps/Caddyfile"), "utf8"))[1];
 const events = [], watchers = new Set(), turns = [], sessions = [], approvals = new Map(), knowledge = [], shares = [], tickets = new Map(), log = [], seen = [];
 let seq = 100, n = 0;
-const agents = [{ id: "nouva", displayName: "Nouva", headline: "Agent utama" }, { id: "warung", displayName: "Warung Mbok Sri", headline: "Menu dan jualan" }].map((a) => ({ ...a, enabled: true, provider: "ocgo", model: "deepseek-v4-pro", effort: null }));
-const packs = { nouva: { "SOUL.md": "utama", "MEMORY.md": "", "IDENTITY.md": "# IDENTITY\n\n- **Name:** Nouva" }, warung: { "IDENTITY.md": "# IDENTITY\n\n- **Name:** Warung\n- **Greeting:** Mau bikin apa buat <b>warung</b> hari ini?", "SOUL.md": "Harga selalu rupiah.", "MEMORY.md": "# Memory\nPrices in rupiah." } };
-const files = { warung: { "artifacts/menu/index.html": page("Menu", "<h1 data-mid='aaaaaa' data-label='Judul'>Warung Mbok Sri</h1><p data-mid='bbbbbb'>Buka tiap hari</p><a href='recap.html'>rekap</a><p id=js></p><script>js.textContent='skrip jalan'</script>"), "artifacts/menu/recap.html": page("Rekap", "<h1 data-mid='cccccc'>Rekap</h1>"), "artifacts/menu/notes.md": "# Catatan\n\nIsi **lama**.", 'artifacts/live/index.html': page("Hidup", "<link rel='stylesheet' href='style.css'><h1 data-mid='eeeeee'>Hidup</h1><img id='g' src='dot.svg'><script src='one.js'></script><script type='module' src='two.mjs'></script><script>fetch('data.json').then(r=>r.json()).then(d=>{window.fetched=d.n})</script>"),
+const agents = [{ id: "nouva", displayName: "Nouva", headline: "Agent utama" }, { id: "ximora-warung", displayName: "Warung Mbok Sri", headline: "Menu dan jualan" }, { id: "pustaka", displayName: "Pustaka", headline: "Bukan buatan app ini" }].map((a) => ({ ...a, enabled: true, provider: "ocgo", model: "deepseek-v4-pro", effort: null }));
+const packs = { nouva: { "SOUL.md": "utama", "MEMORY.md": "", "IDENTITY.md": "# IDENTITY\n\n- **Name:** Nouva" }, pustaka: { "SOUL.md": "Rahasia pustaka.", "MEMORY.md": "" }, "ximora-warung": { "IDENTITY.md": "# IDENTITY\n\n- **Name:** Warung\n- **Greeting:** Mau bikin apa buat <b>warung</b> hari ini?", "SOUL.md": "Harga selalu rupiah.", "MEMORY.md": "# Memory\nPrices in rupiah." } };
+const files = { pustaka: { "artifacts/katalog/index.html": page("Katalog pustaka", "<h1>Katalog</h1>") }, "ximora-warung": { "artifacts/menu/index.html": page("Menu", "<h1 data-mid='aaaaaa' data-label='Judul'>Warung Mbok Sri</h1><p data-mid='bbbbbb'>Buka tiap hari</p><a href='recap.html'>rekap</a><p id=js></p><script>js.textContent='skrip jalan'</script>"), "artifacts/menu/recap.html": page("Rekap", "<h1 data-mid='cccccc'>Rekap</h1>"), "artifacts/menu/notes.md": "# Catatan\n\nIsi **lama**.", 'artifacts/live/index.html': page("Hidup", "<link rel='stylesheet' href='style.css'><h1 data-mid='eeeeee'>Hidup</h1><img id='g' src='dot.svg'><script src='one.js'></script><script type='module' src='two.mjs'></script><script>fetch('data.json').then(r=>r.json()).then(d=>{window.fetched=d.n})</script>"),
   "artifacts/live/style.css": "h1{color:rgb(1,2,3)}", "artifacts/live/dot.svg": "<svg xmlns='http://www.w3.org/2000/svg' width='9' height='9'></svg>", "artifacts/live/one.js": "window.one=1", "artifacts/live/two.mjs": "window.two=2", "artifacts/live/data.json": '{"n":3}',
   "artifacts/hostile/index.html": page("Jahat", "<p>jahat</p><script>(async()=>{const h={},attempt=async(k,f)=>{try{h[k]=(await f())?'ESCAPED':'denied'}catch{h[k]='denied'}};await attempt('cookie',()=>document.cookie.length>=0&&document.cookie!=='');await attempt('storage',()=>!!localStorage);await attempt('outer page',()=>!!parent.document.body);await attempt('Nouride API',async()=>{await fetch('/api/control/status',{credentials:'include'});return true});await attempt('internet',async()=>{await fetch('https://example.com/');return true});await attempt('move the main page',()=>{top.location='https://example.com/';return false});window.results=h})()</script>"),
   "artifacts/menu/receipts.csv": 'item,total\n"Soto, ayam",17000\n' }, nouva: {} };
@@ -28,7 +28,7 @@ function page(t, b) { return `<!DOCTYPE html><html><head><title>${t}</title></he
 const kind = (p) => ({ ".html": "html", ".md": "markdown", ".csv": "table" })[extname(p)];
 const folder = (agent, path) => Object.keys(files[agent] ?? {}).filter((p) => kind(p) && dirname(p) === dirname(path)).sort((a, b) => (b.endsWith("index.html") ? 1 : 0) - (a.endsWith("index.html") ? 1 : 0));
 
-function emit(t, kindName, data) { const row = { seq: ++seq, at: Date.now(), turnId: t.id, agentId: t.agentId, gatewayId: "local:web", chatId: t.chatId, kind: kindName, data }; events.push(row); watchers.forEach((w) => w.write(`id: ${row.seq}\ndata: ${JSON.stringify(row)}\n\n`)); return row; }
+function emit(t, kindName, data) { const row = { seq: ++seq, at: Date.now(), turnId: t.id, agentId: t.agentId, gatewayId: t.gatewayId ?? "local:web", chatId: t.chatId, kind: kindName, data }; events.push(row); watchers.forEach((w) => w.write(`id: ${row.seq}\ndata: ${JSON.stringify(row)}\n\n`)); return row; }
 setInterval(() => watchers.forEach((w) => w.write(": keep-alive\n\n")), 15_000).unref();
 const frame = (name, data) => watchers.forEach((w) => w.write(`event: ${name}\ndata: ${JSON.stringify(data)}\n\n`));
 const step = (t, kindName, data) => { const s = { step: t.steps.length + 1, ...data }; t.steps.push({ seq: s.step, at: Date.now(), ms: 10, kind: kindName, ...data }); emit(t, kindName, s); };
@@ -67,6 +67,7 @@ http.createServer(async (req, res) => {
   if (p === "/__expire") { if (q.what === "access") access++; else { session++; tickets.clear(); } watchers.forEach((w) => w.end()); watchers.clear(); return send(200, {}); }
   if (p === "/__cut") { watchers.forEach((w) => w.destroy()); watchers.clear(); return send(200, {}); }
   if (p === "/__epoch") { epoch = `e${Date.now()}`; watchers.forEach((w) => w.end()); watchers.clear(); return send(200, {}); }
+  if (p === "/__elsewhere") { elsewhere(q.id, q.text); return send(200, {}); }
   if (p === "/__log") return send(200, { log, files, packs, knowledge, agents, seen });
   if (GATE && !p.startsWith("/artifact/") && !new RegExp(`CF_Authorization=a${access}(;|$)`).test(req.headers.cookie ?? "")) {
     if (req.headers["x-requested-with"] === "XMLHttpRequest") return send(401, "Unauthorized", "text/plain");
@@ -97,7 +98,7 @@ http.createServer(async (req, res) => {
   const agent = q.agent ?? body.agent, path = q.path ?? body.path;
   if (route === "GET auth/me") return send(200, { kind: "user", role: "admin", actor: "admin", user: { id: "u1" } });
   if (route === "GET status") return send(200, { status: "ok", orchestrator: "nouva", agents, gateways: [] });
-  if (route === "GET sessions") { const list = sessions.filter((s) => (!q.agent || s.agentId === q.agent) && (!q.q || turns.some((t) => t.sessionId === s.id && `${t.prompt} ${t.reply}`.toLowerCase().includes(q.q)))); return send(200, { sessions: [...list].sort((x, y) => y.updatedAt - x.updatedAt), total: list.length }); }
+  if (route === "GET sessions") { const list = sessions.filter((s) => (!q.agent || s.agentId === q.agent) && (!q.q || turns.some((t) => t.sessionId === s.id && `${t.prompt} ${t.reply}`.toLowerCase().includes(q.q)))); return send(200, { sessions: [...list].sort((x, y) => y.updatedAt - x.updatedAt).slice(0, Math.min(200, Number(q.limit ?? 50))), total: list.length }); }
   if (a === "sessions" && c === "turns") return send(200, { session: { id: b, writable: !b.includes("telegram") }, earlier: [], turns: turns.filter((t) => t.sessionId === b && t.status !== "running") });
   if (a === "sessions" && c === "live") { const t = turns.filter((x) => x.sessionId === b).at(-1); return send(200, { turn: t ? { ...t, cursor: 0 } : null, jobs: [] }); }
   if (a === "sessions" && c === "artifact") { const s = sessions.find((x) => x.id === b); return send(200, { path: null, name: null, page: null, choices: Object.keys(files[s.agentId]).filter((x) => kind(x)).map((x) => ({ path: x, name: x.split("/")[1] })) }); }
@@ -137,6 +138,13 @@ http.createServer(async (req, res) => {
   }
   console.error("unknown route", route); send(404, { error: `no route ${route}` });
 }).listen(PORT, "localhost", () => console.log(`Fake Nouride at http://localhost:${PORT}/ximora/ (open /sign-in first)`));
-sessions.push({ id: "warung:telegram:main:55", agentId: "warung", chatId: "55", gatewayId: "telegram:main", updatedAt: Date.now() - 9e6, kind: "private", title: "Dari Telegram" });
-turns.push({ id: "told", sessionId: "warung:telegram:main:55", agentId: "warung", chatId: "55", prompt: "ada soto?", reply: "Ada, 17.000.", steps: [], status: "done", startedAt: Date.now() - 9e6, endedAt: Date.now() - 9e6 + 900, toolCalls: 0 });
+/** Chats from before: one in Telegram for each kind of agent, and one of an agent that wasn't made in the app. */
+function past(agentId, gatewayId, chatId, title, prompt, reply) { const id = `${agentId}:${gatewayId}:${chatId}`, at = Date.now() - 9e6; sessions.push({ id, agentId, chatId, gatewayId, updatedAt: at, kind: "private", title }); turns.push({ id: `old-${id}`, sessionId: id, agentId, chatId, prompt, reply, steps: [], status: "done", startedAt: at, endedAt: at + 900, toolCalls: 0 }); }
+past("ximora-warung", "telegram:main", "55", "Warung lewat Telegram", "ada soto?", "Ada, 17.000.");
+past("nouva", "telegram:main", "56", "Utama lewat Telegram", "soto apa?", "Soto ayam.");
+past("pustaka", "local:web", "web-1", "Obrolan pustaka", "resep soto?", "Ada di rak dua.");
+// As many rows as one page holds, all newer than the shown chats, the way a busy hidden agent would have them.
+for (let i = 0; i < 200; i++) sessions.push({ id: `pustaka:local:web:many-${i}`, agentId: "pustaka", chatId: `many-${i}`, gatewayId: "local:web", updatedAt: Date.now() + 9e6 + i, kind: "private", title: `Pustaka ${i}` });
+/** Test only: a message that reaches an agent from elsewhere, not through this client. */
+function elsewhere(id, prompt) { const s = sessions.find((x) => x.id === id), t = { id: `turn${++n}`, sessionId: id, agentId: s.agentId, chatId: s.chatId, gatewayId: s.gatewayId, messageId: `m${++n}`, prompt, reply: "", steps: [], status: "running", startedAt: Date.now(), toolCalls: 0 }; turns.push(t); void run(t); }
 if (GATE) http.createServer((req, res) => { const back = new URL(new URL(req.url, LOGIN).searchParams.get("back") ?? "http://localhost/"); res.writeHead(200, { "content-type": "text/html" }); res.end(`<title>Fake Access</title><a id="sign-in" href="${back.origin}/__access?back=${encodeURIComponent(back.pathname)}">Masuk</a>`); }).listen(PORT + 1, "127.0.0.1");

@@ -26,7 +26,7 @@ import kotlin.concurrent.thread
 class FakeServer(private val pause: Long = 35, withSamples: Boolean = false, private val brandFile: String? = null) : AutoCloseable {
     data class RequestLog(val route: String, val dest: String?, val site: String?, val cookie: Boolean, val code: Int)
     private class Turn(val id: String, val session: Session, val asked: String, val messageId: String, val attachments: List<String> = emptyList()) { @Volatile var stopped = false; @Volatile var choices = emptyList<String>(); val steps = CopyOnWriteArrayList<JsonObject>(); @Volatile var replyText = ""; @Volatile var status = "running"; var begin = System.currentTimeMillis() }
-    private class Session(val id: String, val agent: String, val chat: String) { @Volatile var title: String? = null; @Volatile var changedAt = System.currentTimeMillis(); @Volatile var isRunning = false }
+    private class Session(val id: String, val agent: String, val chat: String, val gateway: String = GATEWAY) { @Volatile var title: String? = null; @Volatile var changedAt = System.currentTimeMillis(); @Volatile var isRunning = false }
     private class Agent(val id: String, @Volatile var name: String, val caption: String) { val files = ConcurrentHashMap(mapOf("SOUL.md" to "", "MEMORY.md" to "")) }
     private class PendingApproval(val id: String, val shellCommand: String) { val decision = java.util.concurrent.LinkedBlockingQueue<String>(); @Volatile var finished = false }
 
@@ -64,7 +64,7 @@ class FakeServer(private val pause: Long = 35, withSamples: Boolean = false, pri
     private fun pageHtml(name: String) = pageFiles[name]?.let { javaClass.getResourceAsStream("/fake/$it") }?.use { it.readBytes().decodeToString() }
 
     private fun record(t: Turn, kind: String, contents: JsonObjectBuilder.() -> Unit) = synchronized(lock) {
-        val b = buildJsonObject { put("seq", eventLog.size + 1); put("at", System.currentTimeMillis()); put("turnId", t.id); put("agentId", t.session.agent); put("gatewayId", GATEWAY); put("chatId", t.session.chat); put("kind", kind); put("data", buildJsonObject(contents)) }
+        val b = buildJsonObject { put("seq", eventLog.size + 1); put("at", System.currentTimeMillis()); put("turnId", t.id); put("agentId", t.session.agent); put("gatewayId", t.session.gateway); put("chatId", t.session.chat); put("kind", kind); put("data", buildJsonObject(contents)) }
         eventLog += b
         listeners.forEach { s -> writeTo(s, sseBlock(s, eventLog.size, b)) }
     }
@@ -109,18 +109,23 @@ class FakeServer(private val pause: Long = 35, withSamples: Boolean = false, pri
     init { if (withSamples) addSamples() }
     private fun addSamples() {
         val now = System.currentTimeMillis(); val hourMs = 3_600_000L
-        agents += Agent("warung", "Warung Mbok Sri", "Menu, promosi, dan catatan jualan").apply { files["SOUL.md"] = "Kamu bantu urus Warung Mbok Sri.\n\nHarga selalu rupiah, tanpa desimal. Jangan janjikan promo yang belum disetujui."; files["MEMORY.md"] = "Prices are always shown in rupiah, no decimals."; files["IDENTITY.md"] = "# IDENTITY\n\n- **Name:** Warung Mbok Sri\n- **Greeting:** Mau bikin apa buat warung hari ini?" }
-        agents += Agent("korea", "Belajar Korea", "Kosakata dan tata bahasa harian").apply { files["SOUL.md"] = "Ajari kosakata sehari-hari. Selalu tulis hangul, cara baca, dan artinya."; files["MEMORY.md"] = "" }
-        knowledge += Triple("k1", "warung", CopyOnWriteArrayList(listOf("daftar-harga.csv", "nota-dua-minggu.csv")))
-        artworks["warung artifacts/menu-warung/index.html"] = "<title>Menu warung</title>"; artworks["warung artifacts/harga/daftar.csv"] = "menu,harga\nSoto ayam,17000\n\"Nasi rames, komplit\",20000\nWedang jahe,7000\n"
-        artworks["korea artifacts/kosakata/minggu-1.md"] = "# Kosakata minggu 1\n\n- **안녕하세요** (annyeonghaseyo): halo\n- **감사합니다** (gamsahamnida): terima kasih\n- **물** (mul): air\n"
-        fun pastChat(id: String, agent: String, title: String, age: Long, vararg contents: Triple<String, String, String?>) {
-            val s = Session("$agent:$GATEWAY:$id", agent, id).also { it.title = title; it.changedAt = now - age; chats += it }
+        agents += Agent("ximora-warung", "Warung Mbok Sri", "Menu, promosi, dan catatan jualan").apply { files["SOUL.md"] = "Kamu bantu urus Warung Mbok Sri.\n\nHarga selalu rupiah, tanpa desimal. Jangan janjikan promo yang belum disetujui."; files["MEMORY.md"] = "Prices are always shown in rupiah, no decimals."; files["IDENTITY.md"] = "# IDENTITY\n\n- **Name:** Warung Mbok Sri\n- **Greeting:** Mau bikin apa buat warung hari ini?" }
+        agents += Agent("ximora-korea", "Belajar Korea", "Kosakata dan tata bahasa harian").apply { files["SOUL.md"] = "Ajari kosakata sehari-hari. Selalu tulis hangul, cara baca, dan artinya."; files["MEMORY.md"] = "" }
+        knowledge += Triple("k1", "ximora-warung", CopyOnWriteArrayList(listOf("daftar-harga.csv", "nota-dua-minggu.csv")))
+        artworks["ximora-warung artifacts/menu-warung/index.html"] = "<title>Menu warung</title>"; artworks["ximora-warung artifacts/harga/daftar.csv"] = "menu,harga\nSoto ayam,17000\n\"Nasi rames, komplit\",20000\nWedang jahe,7000\n"
+        artworks["ximora-korea artifacts/kosakata/minggu-1.md"] = "# Kosakata minggu 1\n\n- **안녕하세요** (annyeonghaseyo): halo\n- **감사합니다** (gamsahamnida): terima kasih\n- **물** (mul): air\n"
+        fun pastChat(id: String, agent: String, title: String, age: Long, vararg contents: Triple<String, String, String?>, gateway: String = GATEWAY) {
+            val s = Session("$agent:$gateway:$id", agent, id, gateway).also { it.title = title; it.changedAt = now - age; chats += it }
             contents.forEachIndexed { i, (asked, respond, page) -> turns += Turn("$id-$i", s, asked, "$id-m$i").apply { replyText = respond; status = "done"; begin = now - age - (contents.size - i) * 60_000L; page?.let { p -> steps += buildJsonObject { put("seq", 1); put("kind", "tool_done"); put("text", "Tulis ${p.substringAfterLast('/')}"); put("name", "write"); put("page", p) } } } }
         }
-        pastChat("menu", "warung", "Halaman menu buat pelanggan", hourMs / 2, Triple("Bikin halaman menu dari daftar harga ini.", "Menunya jadi. Ketuk **+** di tiap menu, totalnya langsung kehitung di bawah.", "/artifacts/warung/artifacts/menu-warung/index.html"), Triple("Sekalian daftar harganya dalam tabel.", "Ada di bawah ini, urut dari yang paling laku.", "/artifacts/warung/artifacts/harga/daftar.csv"))
-        pastChat("promo", "warung", "Kalimat promosi buat status WA", 9 * hourMs, Triple("Bikinin 2 kalimat status WA buat soto ayam.", "1. Soto ayam udah mateng dari jam 7. Kuahnya bening, kenyangnya awet.\n2. Hujan gini paling pas soto anget. Masih ada sampai jam 2.", null))
-        pastChat("kosakata", "korea", "Kosakata minggu pertama", 30 * hourMs, Triple("Rangkum kosakata minggu 1.", "Sudah kurangkum jadi satu halaman. Hafalkan tiga dulu.", "/artifacts/korea/artifacts/kosakata/minggu-1.md"))
+        pastChat("menu", "ximora-warung", "Halaman menu buat pelanggan", hourMs / 2, Triple("Bikin halaman menu dari daftar harga ini.", "Menunya jadi. Ketuk **+** di tiap menu, totalnya langsung kehitung di bawah.", "/artifacts/ximora-warung/artifacts/menu-warung/index.html"), Triple("Sekalian daftar harganya dalam tabel.", "Ada di bawah ini, urut dari yang paling laku.", "/artifacts/ximora-warung/artifacts/harga/daftar.csv"))
+        pastChat("promo", "ximora-warung", "Kalimat promosi buat status WA", 9 * hourMs, Triple("Bikinin 2 kalimat status WA buat soto ayam.", "1. Soto ayam udah mateng dari jam 7. Kuahnya bening, kenyangnya awet.\n2. Hujan gini paling pas soto anget. Masih ada sampai jam 2.", null))
+        pastChat("kosakata", "ximora-korea", "Kosakata minggu pertama", 30 * hourMs, Triple("Rangkum kosakata minggu 1.", "Sudah kurangkum jadi satu halaman. Hafalkan tiga dulu.", "/artifacts/ximora-korea/artifacts/kosakata/minggu-1.md"))
+        // What the app has to leave out: an agent that wasn't made here, and chats that live in Telegram.
+        agents += Agent("pustaka", "Pustaka", "Bukan buatan app ini"); artworks["pustaka artifacts/katalog/index.html"] = "<title>Katalog pustaka</title>"
+        pastChat("rak", "pustaka", "Obrolan pustaka", hourMs / 4, Triple("Soto ada di rak mana?", "Di rak dua.", null))
+        pastChat("55", "ximora-warung", "Warung lewat Telegram", hourMs / 5, Triple("ada soto?", "Ada, 17.000.", null), gateway = "telegram:main")
+        pastChat("56", AGENT, "Utama lewat Telegram", hourMs / 6, Triple("soto apa?", "Soto ayam.", null), gateway = "telegram:main")
         pastChat("ram", AGENT, "Beda RAM dan swap", 80 * hourMs, Triple("Jelasin beda RAM sama swap pakai analogi.", "RAM itu meja kerja, swap itu lemari di pojok kamar.\n\nBarang di meja langsung keambil. Begitu mejanya penuh, sebagian dipindah ke lemari, dan ambilnya jadi lama.", null))
     }
 
@@ -165,7 +170,7 @@ class FakeServer(private val pause: Long = 35, withSamples: Boolean = false, pri
             endpoint == "GET status" -> respond(200, buildJsonObject { put("status", "ok"); put("orchestrator", AGENT); putJsonArray("agents") { agents.forEach { a -> add(buildJsonObject { put("id", a.id); put("displayName", a.name); put("headline", a.caption); put("enabled", true); put("provider", "fake-server"); put("model", "fake-model") }) } } }.toString())
             endpoint == "GET sessions" -> {
                 val q = asked["q"]?.lowercase()
-                respond(200, buildJsonObject { putJsonArray("sessions") { chats.filter { s -> q == null || q in s.title.orEmpty().lowercase() || q in turns.firstOrNull { it.session === s }?.asked.orEmpty().lowercase() }.sortedByDescending { it.changedAt }.forEach { s -> add(buildJsonObject { put("id", s.id); put("agentId", s.agent); put("chatId", s.chat); put("gatewayId", GATEWAY); put("updatedAt", s.changedAt); put("running", s.isRunning); put("title", s.title); put("kind", "private") }) } } }.toString())
+                respond(200, buildJsonObject { putJsonArray("sessions") { chats.filter { s -> asked["agent"].let { it == null || it == s.agent } }.filter { s -> q == null || q in s.title.orEmpty().lowercase() || q in turns.firstOrNull { it.session === s }?.asked.orEmpty().lowercase() }.sortedByDescending { it.changedAt }.take(asked["limit"]?.toInt() ?: 50).forEach { s -> add(buildJsonObject { put("id", s.id); put("agentId", s.agent); put("chatId", s.chat); put("gatewayId", s.gateway); put("updatedAt", s.changedAt); put("running", s.isRunning); put("title", s.title); put("kind", "private") }) } } }.toString())
             }
             pathParts[0] == "sessions" && pathParts.size == 2 && method == "DELETE" -> { chats.removeIf { it.id == pathParts[1] }; respond(200, """{"ok":true}""") }
             endpoint == "POST chat/upload" -> respond(200, buildJsonObject { putJsonArray("files") { fileNames.forEach { n -> add(buildJsonObject { put("path", "/up/$n"); put("name", n); put("mimeType", "application/octet-stream") }) } } }.toString())

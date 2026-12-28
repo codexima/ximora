@@ -11,7 +11,7 @@ export type MascotState = "hello" | "working" | "asking" | "offline" | "empty";
 type Token = keyof typeof base;
 interface Art { mark?: { box: number[]; shapes: Shape[]; small: Shape[] }; mascot?: Record<MascotState, Shape[]> & { box: number[]; colors: Record<string, [string, string]> } }
 interface Settings {
-  name: string; language?: string; icon?: string; art?: string; logo?: string; logoDark?: string; mascot?: Partial<Record<MascotState, string>>;
+  name: string; /** Nouride agents to show besides the main one and the projects made here. */ agents?: string[]; language?: string; icon?: string; art?: string; logo?: string; logoDark?: string; mascot?: Partial<Record<MascotState, string>>;
   colors?: Partial<Record<Token, [string, string]>>; tileColors?: [string, string, string][]; cover?: { colors: number; pattern: number };
 }
 
@@ -20,6 +20,9 @@ export let art: Art = {};
 const HEX = /^#[0-9a-f]{6}$/i;
 /** A brand color in light mode. The small artifact pictures always sit on white. */
 export const light = (token: Token) => brand.colors?.[token]?.[0] ?? base[token][0]!;
+
+/** Anything that isn't a list of ids counts as none, so a typing mistake never shows more than was asked for. */
+export const shownAgents = () => (Array.isArray(brand.agents) ? brand.agents.filter((a) => typeof a === "string") : []);
 
 export async function loadBrand() {
   const read = async (file: string) => { const r = await fetch(file, { cache: "no-cache" }); if (!r.ok) throw new Error(`${file}: ${r.status}`); return r.json() as Promise<unknown>; };

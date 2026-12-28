@@ -43,6 +43,25 @@ The name shown inside the app follows the web client's `brand.json` once the ser
 
 `brands/paimon/` is a real second copy, and a good example to start from. PAIMON stands for Personal Assistant with Integrated Memory and Orchestrated Agents. Please use your own name and drawings for yours.
 
+## Which agents show
+
+Nouride may run agents that have nothing to do with this app. Without any setting, both clients show only the main agent and the projects made in the app. To show another agent as a project too, add its id to the `brand.json` on the server:
+
+```json
+{
+  "name": "Rumah",
+  "agents": ["librarian", "gardener"],
+  "android": { "applicationId": "com.example.rumah" }
+}
+```
+
+The ids are in the Nouride dashboard. The web client reads the file each time the page opens, and the app each time it refreshes its lists, so nothing is built again and both show the same. Until the app can connect to a real server, it only sees its practice server.
+
+- **Projects made here** get an id that starts with `ximora-`. That is how both clients recognize them.
+- **Chats in Telegram, Discord and WhatsApp** never show, whichever agent they belong to.
+- **An approval that a hidden agent waits for** is answered in the Nouride dashboard, or in the chat it came from. Unanswered, it expires after the time set in Nouride, five minutes by default.
+- **This tidies the screen, it is not a lock.** Anyone who can sign in still reaches every agent through Nouride itself.
+
 ## Languages
 
 The English text in the code is the key, and `shared/words/id.json` holds the Indonesian one for both clients. `shared/words/one.json` holds the English singulars. `node shared/check.mjs` fails when a text on either side has no translation, or when a translation is no longer used.

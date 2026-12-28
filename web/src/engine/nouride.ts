@@ -7,6 +7,7 @@
  */
 import { EFFORTS, effortName, modelName, type Artifact, type Chat, type Engine, type Option, type Project, type RemoteArtifacts, type State, type Turn } from "./types";
 import { Live, approvalOf, artifactId, cardsOf, greetingIn, turnOf } from "./reduce";
+import { isChatApp, newProjectId, showsAgent } from "./shown";
 import { follow as followStream } from "./stream";
 import { tell, type Said } from "../words";
 import type { Row, WireAgent, WireApproval, WireChoices, WireCollection, WireSession, WireTranscript } from "./wire";
@@ -19,9 +20,10 @@ class Refused extends Error { constructor(readonly said: Said, readonly status: 
 /** The gate already shows its own screen, so there is nothing more to announce. */
 class Shut extends Refused {}
 
-export function nourideEngine(base = "/api/control"): Engine {
+/** `listed`: the agents that the deployment asks to show, from brand.json. */
+export function nourideEngine(listed: Promise<string[]> = Promise.resolve([]), base = "/api/control"): Engine {
   let state: State = { chats: [], projects: [], artifacts: [], phase: "loading", main: { name: "", model: "" }, greetings: {}, models: {}, efforts: EFFORTS };
-  let mainId = "", agents: WireAgent[] = [], stream: ReturnType<typeof followStream> | undefined, tmp = 0;
+  let mainId = "", agents: WireAgent[] = [], extra: string[] = [], stream: ReturnType<typeof followStream> | undefined, tmp = 0;
   const subs = new Set<() => void>(), keys = new Map<string, WireSession>(), live = new Map<string, Live>(), replaying = new Map<string, Row[]>();
   const approvals = new Map<string, NonNullable<Turn["approval"]>>(), collections = new Map<string, string>(), sent = new Map<string, string>();
   const pinned = new Set<string>((() => { try { return JSON.parse(localStorage.getItem(PINS) ?? "[]") as string[]; } catch { return []; } })());
@@ -31,6 +33,10 @@ export function nourideEngine(base = "/api/control"): Engine {
   const editTurn = (id: string, turn: string, f: (t: Turn) => Turn) => editChat(id, (c) => ({ ...c, turns: c.turns.map((t) => (t.id === turn ? f(t) : t)) }));
   const editProject = (id: string, f: (p: Project) => Project) => set({ projects: state.projects.map((p) => (p.id === id ? f(p) : p)) });
   const agentOf = (projectId: string | null | undefined) => projectId ?? mainId;
+  /** The main agent, the projects made here, and what brand.json lists. Every other agent stays in Nouride's own dashboard. */
+  const shows = (agent: string) => showsAgent(agent, mainId, extra);
+  /** One chat of each shown agent, whichever app it is in: only a way to ask for that agent's artifacts. */
+  const doors = new Map<string, string>();
 
   /** Did Access or Nouride refuse? Both may answer 401. */
   async function doorOf(res: Response): Promise<"gate" | "login"> {
@@ -64,9 +70,15 @@ export function nourideEngine(base = "/api/control"): Engine {
     const was = state.chats.find((c) => c.id === s.id);
     return { id: s.id, projectId: s.agentId === mainId ? null : s.agentId, title: s.title || "", updatedAt: s.updatedAt, pinned: pinned.has(s.id), busy: !!s.running, waiting: s.running ? was?.waiting : false, model: was?.model ?? "", effort: was?.effort ?? "", loaded: was?.loaded ?? false, turns: was?.turns ?? [], readOnly: was?.readOnly };
   };
+  /** Asked per agent, so a busy hidden agent can't push the shown chats off the page that Nouride answers with. */
+  async function sessionsOf(query: string): Promise<WireSession[]> {
+    const lists = await Promise.all(agents.filter((a) => a.enabled && shows(a.id)).map((a) => call<{ sessions: WireSession[] }>(`/sessions?${query}&agent=${at(a.id)}`)));
+    const all = lists.flatMap((l) => l.sessions).filter((s) => !s.kind || s.kind === "private");
+    all.forEach((s) => { if (!doors.has(s.agentId)) doors.set(s.agentId, s.id); });
+    return all.filter((s) => !isChatApp(s.gatewayId));
+  }
   async function loadSessions() {
-    const { sessions } = await call<{ sessions: WireSession[] }>("/sessions?limit=200");
-    const mine = sessions.filter((s) => !s.kind || s.kind === "private");
+    const mine = await sessionsOf("limit=200");
     mine.forEach((s) => keys.set(keyOf(s), s));
     // A chat just created here may not have a row there yet.
     const fresh = state.chats.filter((c) => c.busy && !mine.some((s) => s.id === c.id));
@@ -77,12 +89,13 @@ export function nourideEngine(base = "/api/control"): Engine {
 
   async function loadAgents() {
     const s = await call<{ orchestrator: string | null; agents: WireAgent[] }>("/status");
+    extra = await listed;
     agents = s.agents;
     const main = agents.find((a) => a.id === s.orchestrator) ?? agents[0];
     mainId = main?.id ?? "";
     set({
       main: { name: main?.displayName ?? "Agent", model: main?.model ?? "" },
-      projects: agents.filter((a) => a.enabled && a.id !== mainId).map((a) => {
+      projects: agents.filter((a) => a.enabled && a.id !== mainId && shows(a.id)).map((a) => {
         const was = state.projects.find((p) => p.id === a.id);
         return { instructions: "", notes: "", files: [], loaded: false, ...was, id: a.id, name: a.displayName, about: a.headline ?? "", model: a.model, updatedAt: a.activity?.lastWorkedAt ?? 0 };
       }),
@@ -143,6 +156,7 @@ export function nourideEngine(base = "/api/control"): Engine {
   window.addEventListener("online", wake);
 
   function onRow(row: Row) {
+    if (!shows(row.agentId) || isChatApp(row.gatewayId)) return;
     const starts = row.kind === "turn" && row.data.phase === "start";
     let s = keys.get(keyOf(row));
     if (!s && starts && !row.data.via) {
@@ -241,9 +255,9 @@ export function nourideEngine(base = "/api/control"): Engine {
   }
   /** Nouride lists artifacts through a chat, so one chat per agent is enough. */
   async function listArtifacts(agent: string) {
-    const s = [...keys.values()].find((x) => x.agentId === agent);
-    if (!s) return;
-    const { choices } = await call<{ choices: { path: string; name: string }[] }>(`/sessions/${at(s.id)}/artifact`);
+    const door = [...keys.values()].find((x) => x.agentId === agent)?.id ?? doors.get(agent);
+    if (!door) return;
+    const { choices } = await call<{ choices: { path: string; name: string }[] }>(`/sessions/${at(door)}/artifact`);
     choices.forEach((c) => know(agent, c.path, c.name));
   }
   const remote: RemoteArtifacts = {
@@ -308,13 +322,13 @@ export function nourideEngine(base = "/api/control"): Engine {
       });
       void attempt(() => listArtifacts(id));
     },
-    openGallery: () => void attempt(async () => { for (const a of agents) if (a.enabled) await listArtifacts(a.id); }),
+    openGallery: () => void attempt(async () => { for (const a of agents) if (a.enabled && shows(a.id)) await listArtifacts(a.id); }),
     async search(text) {
-      const r = await attempt(() => call<{ sessions: WireSession[] }>(`/sessions?limit=50&q=${at(text)}`));
-      r?.sessions.forEach((s) => keys.set(keyOf(s), s));
-      const extra = r?.sessions.filter((s) => (!s.kind || s.kind === "private") && !state.chats.some((c) => c.id === s.id)) ?? [];
-      if (extra.length) set({ chats: [...state.chats, ...extra.map(chatOf)] });
-      return r ? r.sessions.map((s) => s.id) : null;
+      const found = await attempt(() => sessionsOf(`limit=50&q=${at(text)}`));
+      found?.forEach((s) => keys.set(keyOf(s), s));
+      const older = found?.filter((s) => !state.chats.some((c) => c.id === s.id)) ?? [];
+      if (older.length) set({ chats: [...state.chats, ...older.map(chatOf)] });
+      return found ? found.map((s) => s.id) : null;
     },
 
     async send(chatId, input) {
@@ -366,10 +380,7 @@ export function nourideEngine(base = "/api/control"): Engine {
     pin(id) { if (!pinned.delete(id)) pinned.add(id); try { localStorage.setItem(PINS, JSON.stringify([...pinned])); } catch { /* that's fine */ } editChat(id, (c) => ({ ...c, pinned: pinned.has(id) })); },
 
     async createProject({ name, about, instructions, model, exec }) {
-      const slug = name.toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g, "-").replace(/^[^a-z]+|-+$/g, "").slice(0, 26) || "proyek";
-      const taken = new Set(agents.map((a) => a.id));
-      let id = slug.length < 2 ? `${slug}-proyek` : slug;
-      for (let n = 2; taken.has(id); n++) id = `${slug}-${n}`;
+      const id = newProjectId(name, new Set(agents.map((a) => a.id)));
       return attempt(async () => {
         const provider = agents.find((a) => a.id === mainId)?.provider;
         // Automatic approval is always off: any command from a new project still asks first.

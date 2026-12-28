@@ -6,7 +6,6 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
-import java.text.Normalizer
 
 /** One project is one agent, plus one file collection that only that agent reads. */
 data class Project(val id: String, val name: String, val caption: String, val model: String)
@@ -22,22 +21,32 @@ class Workspace(private val nouride: Nouride) {
     private val _contents = MutableStateFlow(WorkspaceState())
     val contents: StateFlow<WorkspaceState> = _contents
     @Volatile private var agents = emptyList<WireAgent>()
+    @Volatile private var listed = emptyList<String>()
+    /** One chat of each shown agent, whichever app it is in: only a way to ask for that agent's artifacts. */
+    private val doors = java.util.concurrent.ConcurrentHashMap<String, String>()
 
-    suspend fun refresh() {
-        val s = nouride.status(); agents = s.agents
+    /** Every agent that is not the main one, not a project made here and not listed in brand.json stays in Nouride's own dashboard. */
+    suspend fun refresh() = coroutineScope {
+        val settings = async { nouride.brand() }; val s = nouride.status(); agents = s.agents; settings.await()?.let { listed = it.agents }
         val main = (agents.find { it.id == s.orchestrator } ?: agents.firstOrNull())?.id.orEmpty()
-        val session = nouride.listSessions().filter { it.kind == null || it.kind == "private" }
-        _contents.update { it.copy(ready = true, main = main, projects = agents.filter { a -> a.enabled && a.id != main }.map { a -> Project(a.id, a.displayName.ifEmpty { a.id }, a.headline.orEmpty(), a.model) }, chats = session.sortedByDescending { x -> x.updatedAt }) }
+        val session = sessions(main)
+        _contents.update { it.copy(ready = true, main = main, projects = agents.filter { a -> a.enabled && a.id != main && Shown.agent(a.id, main, listed) }.map { a -> Project(a.id, a.displayName.ifEmpty { a.id }, a.headline.orEmpty(), a.model) }, chats = session.sortedByDescending { x -> x.updatedAt }) }
+    }
+    /** Asked per agent, so a busy hidden agent can't push the shown chats off the page that Nouride answers with. */
+    private suspend fun sessions(main: String, search: String? = null) = coroutineScope {
+        val all = agents.filter { it.enabled && Shown.agent(it.id, main, listed) }.map { a -> async { nouride.listSessions(a.id, search) } }.awaitAll().flatten().filter { it.kind == null || it.kind == "private" }
+        all.forEach { doors.putIfAbsent(it.agentId, it.id) }
+        all.filterNot { Shown.isChatApp(it.gatewayId) }
     }
     /** Nouride searches titles and first questions. */
-    suspend fun search(text: String) = nouride.listSessions(text.trim()).filter { it.kind == null || it.kind == "private" }
+    suspend fun search(text: String) = sessions(_contents.value.main, text.trim()).sortedByDescending { it.updatedAt }
     suspend fun discard(session: String) { nouride.deleteSession(session); _contents.update { it.copy(chats = it.chats.filter { x -> x.id != session }) } }
 
     /** Its list is served through a chat, so one chat per agent is enough. */
     suspend fun loadArtifacts(project: String? = null) = coroutineScope {
         val workspace = _contents.value
-        val results = (if (project != null) listOf(project) else agents.filter { it.enabled }.map { it.id }).map { agent ->
-            async { workspace.chats.find { it.agentId == agent }?.let { s -> agent to nouride.sessionArtifacts(s.id).map { ArtifactPage(agent, it.path) }.distinctBy { it.id }.map { h -> async { artifactCard(h) } }.awaitAll() } }
+        val results = (if (project != null) listOf(project) else listOf(workspace.main) + workspace.projects.map { it.id }).map { agent ->
+            async { (workspace.chats.find { it.agentId == agent }?.id ?: doors[agent])?.let { door -> agent to nouride.sessionArtifacts(door).map { ArtifactPage(agent, it.path) }.distinctBy { it.id }.map { h -> async { artifactCard(h) } }.awaitAll() } }
         }.awaitAll().filterNotNull()
         _contents.update { it.copy(artifact = it.artifact.filter { a -> results.none { h -> h.first == a.page.agent } } + results.flatMap { h -> h.second }) }
     }
@@ -63,7 +72,7 @@ class Workspace(private val nouride: Nouride) {
     suspend fun saveInstructions(id: String, fresh: String, expected: String) = nouride.saveFile(id, "SOUL.md", fresh, expected)
     suspend fun createProject(name: String, caption: String, instructions: String, allowCommands: Boolean): String {
         val main = agents.find { it.id == _contents.value.main }
-        val id = nouride.createAgent(newId(name, agents.map { it.id }.toSet()), name.trim(), caption.trim(), instructions.trim(), main?.model.orEmpty(), main?.provider?.ifEmpty { null }, allowCommands)
+        val id = nouride.createAgent(Shown.newProjectId(name, agents.map { it.id }.toSet()), name.trim(), caption.trim(), instructions.trim(), main?.model.orEmpty(), main?.provider?.ifEmpty { null }, allowCommands)
         refresh()
         return id
     }
@@ -82,12 +91,6 @@ class Workspace(private val nouride: Nouride) {
         fun greetingIn(identity: String) = identity.lineSequence().map { it.replace(Regex("^\\s*[-*+]\\s+"), "").replace(Regex("\\*\\*|__"), "").trim() }
             .firstOrNull { it.startsWith("greeting", ignoreCase = true) && it.drop(8).trimStart().startsWith(":") }?.substringAfter(":")?.trim().orEmpty().let { if (it.length > 120) it.take(119).trimEnd() + "…" else it }
         fun prettify(name: String) = name.replace(Regex("[-_]"), " ").replaceFirstChar { it.uppercase() }
-        /** Lowercase letters, digits and hyphens, without clashing with an existing one. */
-        fun newId(name: String, taken: Set<String>): String {
-            val plain = Normalizer.normalize(name.lowercase(), Normalizer.Form.NFKD).replace(Regex("[^a-z0-9]+"), "-").replace(Regex("^[^a-z]+|-+$"), "").take(26).trimEnd('-')
-            val baseline = when { plain.isEmpty() -> "proyek"; plain.length < 2 -> "$plain-proyek"; else -> plain }
-            return generateSequence(1) { it + 1 }.map { if (it == 1) baseline else "$baseline-$it" }.first { it !in taken }
-        }
     }
 }
 

@@ -3,11 +3,14 @@ package ximora.core
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.DeserializationStrategy
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonObjectBuilder
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.add
 import kotlinx.serialization.json.addJsonObject
 import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
 import okhttp3.Cookie
@@ -26,6 +29,9 @@ import java.util.concurrent.TimeUnit
 
 class Upload(val name: String, val kind: String, val contents: ByteArray)
 enum class Decision(val wireName: String) { Once("allow-once"), Always("allow-always"), Deny("deny") }
+
+/** `agents`: the Nouride agents to show besides the main one and the projects made here. */
+data class ServerBrand(val name: String?, val agents: List<String> = emptyList())
 
 class TokenRejected : SaidException(said("The token was refused. Make a new one on the VPS, then connect again."))
 class NourideRejected(val code: Int, said: Said) : SaidException(said)
@@ -81,9 +87,14 @@ class Nouride(val baseUrl: HttpUrl, private val token: () -> String?) {
         }
     }
 
-    /** The name that the web client at the same address goes by, so one brand.json names both. Null when there is none. Blocks, so not on the main thread. */
-    fun brandName(): String? = http.newCall(Request.Builder().url(baseUrl.newBuilder().addPathSegments("ximora/brand.json").build()).build()).execute().use { r ->
-        if (!r.isSuccessful) null else runCatching { json.decodeFromString(JsonObject.serializer(), r.body?.string().orEmpty()).str("name") }.getOrNull()?.trim()?.takeIf { it.isNotEmpty() && it.length <= 40 }
+    /** What this app takes from the web client's brand.json at the same address, so one file sets both. Null when there is none. */
+    suspend fun brand(): ServerBrand? = withContext(Dispatchers.IO) { runCatching { readBrand() }.getOrNull() }
+    /** Blocks, so not on the main thread. */
+    fun brandName(): String? = readBrand()?.name
+    private fun readBrand(): ServerBrand? = http.newCall(Request.Builder().url(baseUrl.newBuilder().addPathSegments("ximora/brand.json").build()).build()).execute().use { r ->
+        if (!r.isSuccessful) null else runCatching { json.decodeFromString(JsonObject.serializer(), r.body?.string().orEmpty()) }.getOrNull()?.let { b ->
+            ServerBrand(b.str("name")?.trim()?.takeIf { it.isNotEmpty() && it.length <= 40 }, (b["agents"] as? JsonArray)?.mapNotNull { (it as? JsonPrimitive)?.contentOrNull }.orEmpty())
+        }
     }
 
     suspend fun whoAmI(): JsonObject = json(JsonObject.serializer()) { url(endpoint("auth/me")) }
@@ -104,7 +115,7 @@ class Nouride(val baseUrl: HttpUrl, private val token: () -> String?) {
     suspend fun answerApproval(id: String, decision: Decision) { json(JsonObject.serializer()) { url(endpoint("approvals/$id/${decision.wireName}")).post(EMPTY_BODY) } }
 
     suspend fun status() = json(WireStatus.serializer()) { url(endpoint("status")) }
-    suspend fun listSessions(search: String? = null) = json(SessionList.serializer()) { url(if (search == null) endpoint("sessions", "limit" to "200") else endpoint("sessions", "limit" to "50", "q" to search)) }.sessions
+    suspend fun listSessions(agent: String, search: String? = null) = json(SessionList.serializer()) { url(if (search == null) endpoint("sessions", "limit" to "200", "agent" to agent) else endpoint("sessions", "limit" to "50", "agent" to agent, "q" to search)) }.sessions
     suspend fun deleteSession(id: String) { json(JsonObject.serializer()) { url(endpoint("sessions/$id")).delete() } }
     suspend fun sessionArtifacts(session: String) = json(SessionArtifacts.serializer()) { url(endpoint("sessions/$session/artifact")) }.choices
     suspend fun artifactInfo(h: ArtifactPage) = json(ArtifactInfo.serializer()) { url(endpoint("artifacts/about", "agent" to h.agent, "path" to h.path)) }

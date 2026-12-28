@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { approvalOf, artifactId, artifactOfPage, greetingIn, turnOf } from "../src/engine/reduce.ts";
+import { isChatApp, newProjectId, showsAgent } from "../src/engine/shown.ts";
 import { say, t, tell } from "../src/words.ts";
 
 test("artifact addresses", () => {
@@ -31,4 +32,13 @@ test("words: singulars, names inside names, and text that has no translation", (
   assert.equal(t("{n} steps", { n: 1 }), "1 step"); assert.equal(t("{n} steps", { n: 2 }), "2 steps");
   assert.equal(say(tell("Failed: {reason}", { reason: tell("Nouride answered {code}.", { code: 500 }) })), "Failed: Nouride answered 500.");
   assert.equal(say("Straight from Nouride {as is}"), "Straight from Nouride {as is}"); assert.equal(t("no such key"), "no such key");
+});
+test("which agents and chats show", () => {
+  const shown = (listed) => ["main", "ximora-shop", "library", "ximora"].filter((a) => showsAgent(a, "main", listed));
+  assert.deepEqual(shown([]), ["main", "ximora-shop"]); assert.deepEqual(shown(["library", "gone"]), ["main", "ximora-shop", "library"]);
+  assert.deepEqual(["telegram:main", "discord:x", "whatsapp:y", "local:web", "web:dashboard", "telegraph:z"].filter(isChatApp), ["telegram:main", "discord:x", "whatsapp:y"]);
+});
+test("the id of a new project", () => {
+  const taken = new Set(["ximora-shop", "ximora-shop-2"]);
+  for (const [name, id] of [["Shop", "ximora-shop-3"], ["Shop!", "ximora-shop-3"], ["3 Kopi & Teh", "ximora-3-kopi-teh"], ["한국어", "ximora-project"], ["é", "ximora-e"], ["a".repeat(60), `ximora-${"a".repeat(21)}`]]) { const made = newProjectId(name, taken); assert.equal(made, id); assert.match(made, /^[a-z][a-z0-9-]{1,31}$/); }
 });
