@@ -41,7 +41,7 @@ The name shown inside the app follows the web client's `brand.json` once the ser
 
 `node shared/check.mjs` tells you when a file is missing, or when text in your colors would be hard to read.
 
-`brands/paimon/` is a real second copy, and a good example to start from. PAIMON stands for Personal Assistant with Intelligent Memory and Orchestrated Networks. Please use your own name and drawings for yours.
+`brands/paimon/` is a real second copy, and a good example to start from. PAIMON stands for Personal Assistant with Integrated Memory and Orchestrated Agent. Please use your own name and drawings for yours.
 
 ## Languages
 
