@@ -164,7 +164,8 @@ class ScreensTest(private val theme: String) {
     private fun checkLanguage(language: String, screen: String) {
         fun labels(n: SemanticsNode): List<String> = n.config.getOrNull(SemanticsProperties.Text).orEmpty().map { it.text } + n.config.getOrNull(SemanticsProperties.ContentDescription).orEmpty() + n.children.flatMap(::labels)
         val words = org.json.JSONObject(instrumentation.targetContext.assets.open("id.json").use { it.readBytes().decodeToString() }); val pairs = words.keys().asSequence().map { it to words.getString(it) }.filter { (en, id) -> en != id && !Regex("^\\{(?!n\\})|^Menu ").containsMatchIn(id) }.toList()
-        fun matcher(texts: List<String>) = Regex(texts.joinToString("|") { t -> t.split(Regex("\\{\\w+\\}")).joinToString(".+") { Regex.escape(it) } }); val english = matcher(pairs.map { it.first }); val indonesian = matcher(pairs.map { it.second })
+        fun matcher(texts: List<String>) = Regex(texts.joinToString("|") { t -> t.split(Regex("\\{\\w+\\}")).joinToString(".+") { Regex.escape(it) } })
+        val english = matcher(pairs.map { it.first }); val indonesian = matcher(pairs.map { it.second })
         app.waitForIdle(); val all = app.onAllNodes(isRoot(), useUnmergedTree = true).fetchSemanticsNodes().flatMap(::labels); val (own, other) = if (language == "en") english to indonesian else indonesian to english
         assertTrue("nothing in $language on $screen: $all", all.any(own::matches)); val wrong = all.filter { other.matches(it) && !own.matches(it) }; assertTrue("$screen in $language still shows $wrong", wrong.isEmpty())
     }
