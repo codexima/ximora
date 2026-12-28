@@ -215,7 +215,9 @@ class ScreensTest(private val theme: String) {
     /** 1.6x system text, the setting most likely to push a button off screen. */
     @Test fun largeText() {
         shellCommand("settings put system font_scale 1.6"); Thread.sleep(2500)
-        waitForText("Beda RAM dan swap"); capture("30-large-chats"); tapText("Obrolan baru"); waitForText("Bismillah"); capture("31-large-new-chat")
+        waitForText("Cari obrolan")
+        // Chats that earlier tests started may push the sample ones below the screen at this size, so any loaded chat will do.
+        app.waitUntilAtLeastOneExists(hasText("baru saja", substring = true) or hasText("lalu", substring = true), 20_000); capture("30-large-chats"); tapText("Obrolan baru"); waitForText("Bismillah"); capture("31-large-new-chat")
         sendMessage("hapus log lama"); waitForText("rm -r logs/2026-11"); capture("32-large-approval"); tapIcon("Kembali"); tab("Proyek"); tapText("Warung Mbok Sri"); waitForText("Menu warung"); capture("33-large-project")
         tapIcon("Kembali"); tab("Artifacts"); waitForText("Kosakata minggu 1"); capture("34-large-gallery")
         tab("Obrolan"); tapIcon("Bahasa"); tapText("English"); waitForText("New chat"); capture("35-large-english"); tapText("New chat"); waitForText("where shall we start?"); capture("36-large-english-new-chat")
