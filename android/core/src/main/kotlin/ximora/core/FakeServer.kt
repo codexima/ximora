@@ -109,7 +109,7 @@ class FakeServer(private val pause: Long = 35, withSamples: Boolean = false, pri
     init { if (withSamples) addSamples() }
     private fun addSamples() {
         val now = System.currentTimeMillis(); val hourMs = 3_600_000L
-        agents += Agent("warung", "Warung Mbok Sri", "Menu, promosi, dan catatan jualan").apply { files["SOUL.md"] = "Kamu bantu urus Warung Mbok Sri.\n\nHarga selalu rupiah, tanpa desimal. Jangan janjikan promo yang belum disetujui."; files["MEMORY.md"] = "Prices are always shown in rupiah, no decimals." }
+        agents += Agent("warung", "Warung Mbok Sri", "Menu, promosi, dan catatan jualan").apply { files["SOUL.md"] = "Kamu bantu urus Warung Mbok Sri.\n\nHarga selalu rupiah, tanpa desimal. Jangan janjikan promo yang belum disetujui."; files["MEMORY.md"] = "Prices are always shown in rupiah, no decimals."; files["IDENTITY.md"] = "# IDENTITY\n\n- **Name:** Warung Mbok Sri\n- **Greeting:** Mau bikin apa buat warung hari ini?" }
         agents += Agent("korea", "Belajar Korea", "Kosakata dan tata bahasa harian").apply { files["SOUL.md"] = "Ajari kosakata sehari-hari. Selalu tulis hangul, cara baca, dan artinya."; files["MEMORY.md"] = "" }
         knowledge += Triple("k1", "warung", CopyOnWriteArrayList(listOf("daftar-harga.csv", "nota-dua-minggu.csv")))
         artworks["warung artifacts/menu-warung/index.html"] = "<title>Menu warung</title>"; artworks["warung artifacts/harga/daftar.csv"] = "menu,harga\nSoto ayam,17000\n\"Nasi rames, komplit\",20000\nWedang jahe,7000\n"

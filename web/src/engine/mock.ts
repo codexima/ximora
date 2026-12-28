@@ -133,7 +133,7 @@ export function mockEngine(): Engine {
   const engine: Engine = {
     prototype: true,
     get: () => state,
-    openChat() {}, openProject() {}, openGallery() {}, dismiss() {},
+    openChat() {}, greet() {}, openProject() {}, openGallery() {}, dismiss() {},
     search: async () => null,
     subscribe: (f) => { subs.add(f); return () => { subs.delete(f); }; },
     async send(cid, input) {

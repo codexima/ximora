@@ -55,6 +55,13 @@ export function stepsOf(list: WireStep[], ended: boolean): { steps: Step[]; stee
   return { steps, steers, pages, waits };
 }
 
+/** The `Greeting:` line of an agent's IDENTITY.md, beside the `Name:` and `Headline:` that Nouride keeps there. Shown as plain text, and cut when it is no longer a greeting. */
+export function greetingIn(identity?: string): string {
+  const line = (identity ?? "").split("\n").map((l) => l.replace(/^\s*[-*+]\s+/, "").replace(/\*\*|__/g, "").trim()).find((l) => /^greeting\s*:/i.test(l));
+  const text = line?.slice(line.indexOf(":") + 1).trim() ?? "";
+  return text.length > 120 ? `${text.slice(0, 119).trimEnd()}…` : text;
+}
+
 export function cardsOf(pages: string[]): { id: string; agent: string; path: string }[] {
   const seen = new Map<string, { id: string; agent: string; path: string }>();
   for (const p of pages) { const a = artifactOfPage(p); if (a) { const id = artifactId(a.agent, a.path); if (!seen.has(id)) seen.set(id, { id, ...a }); } }

@@ -15,7 +15,7 @@ const look = async (title, files, expect) => {
   } catch (e) { console.log("FAIL", title, e.message); process.exitCode = 1; }
   srv.kill(); await p.close();
 };
-await look("ximora", "", (x) => { assert.equal(x.title, "Ximora"); assert.equal(x.name, "Ximora"); assert.equal(x.face, false); assert.match(x.greeting, /where shall we start/, "follows this English browser"); assert.equal(x.letter, undefined); });
-await look("paimon", new URL("../../../brands/paimon/files/", import.meta.url).pathname, (x) => { assert.equal(x.title, "PAIMON"); assert.equal(x.name, "PAIMON"); assert.equal(x.face, true); assert.match(x.greeting, /mulai dari mana/, "starts in Indonesian"); });
+await look("ximora", "", (x) => { assert.equal(x.title, "Ximora"); assert.equal(x.name, "Ximora"); assert.equal(x.face, false); assert.match(x.greeting, /^Where shall we start\?$/, "follows this English browser"); assert.equal(x.letter, undefined); });
+await look("paimon", new URL("../../../brands/paimon/files/", import.meta.url).pathname, (x) => { assert.equal(x.title, "PAIMON"); assert.equal(x.name, "PAIMON"); assert.equal(x.face, true); assert.match(x.greeting, /^Mulai dari mana\?$/, "starts in Indonesian"); });
 await look("own", own, (x) => { assert.equal(x.title, "Rumah"); assert.equal(x.letter, "R"); assert.equal(x.main, "rgb(31, 107, 58)"); });
 await b.close();

@@ -51,6 +51,16 @@ A brand chooses the language it starts in with `language` in its `brand.json`. W
 
 To add a language: copy `id.json`, translate the right-hand side, then list it in `web/src/words.ts` and in `LanguageChoice.kt`.
 
+## The agent's greeting
+
+A new chat opens with the agent's own greeting, in its own words. Ximora reads it from a line in the agent's `IDENTITY.md` in Nouride, next to the name and the headline:
+
+```md
+- **Greeting:** Good to see you. What are we making today?
+```
+
+Edit that file on the agent's Files page in the Nouride dashboard, or ask the agent to propose the change, which you then approve. Each project is an agent, so each project can have its own greeting. It is shown as written, in whatever language the interface is, and cut after 120 characters. Nouride itself gives this line no special meaning. An agent without one gets a neutral "Where shall we start?", and nothing about an agent's character is written into the app.
+
 ## Installing the app on a phone
 
 Open the **Actions** tab, pick the latest green **Android** run, and download the APK under Artifacts: one for each brand. Android will ask for permission to install apps from the browser. Two brands can be installed side by side, because their application ids differ.

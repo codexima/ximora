@@ -178,7 +178,7 @@ class ScreensTest(private val theme: String) {
         waitForText("New chat"); waitForText("days ago"); checkLanguage("en", "chats"); capture("41-english-chats"); app.activityRule.scenario.recreate(); waitForText("New chat")
         tab("Projects"); waitForText("Warung Mbok Sri"); checkLanguage("en", "projects"); tapText("Warung Mbok Sri"); waitForText("New chat in this project"); waitForText("Menu warung"); waitForText("Kamu bantu urus"); checkLanguage("en", "project"); capture("42-english-project")
         tapIcon("Back"); tapIcon("Create project"); waitForText("May run commands"); checkLanguage("en", "new project"); capture("43-english-new-project"); tapIcon("Back"); tab("Artifacts"); waitForText("Kosakata minggu 1"); checkLanguage("en", "gallery"); capture("44-english-gallery")
-        tab("Chats"); tapText("New chat"); waitForText("where shall we start?"); checkLanguage("en", "new chat"); capture("45-english-new-chat"); app.onAllNodes(hasText(STARTER) and hasClickAction()).onFirst().performScrollTo().performClick()
+        tab("Chats"); tapText("New chat"); waitForText("Where shall we start?"); checkLanguage("en", "new chat"); capture("45-english-new-chat"); app.onAllNodes(hasText(STARTER) and hasClickAction()).onFirst().performScrollTo().performClick()
         waitForText("Wants to run a command"); waitUntilWhole("Just once"); checkLanguage("en", "approval"); capture("46-english-approval"); tapText("Just once"); waitForText("The November log is deleted"); waitForText(" step"); checkLanguage("en", "answered")
         tapIcon("Back"); tapIcon("Connection"); waitForText("A practice server"); checkLanguage("en", "connection"); capture("47-english-connection"); tapIcon("Back"); tapIcon("Language"); waitForText("Follow phone"); tapText("Indonesia"); waitForText("Obrolan baru"); checkLanguage("id", "chats again")
     }
@@ -191,14 +191,19 @@ class ScreensTest(private val theme: String) {
     /** Each brand is an app of its own, with its own name on the first screen. */
     @Test fun brandName() { waitForText("Beda RAM dan swap"); waitForText(app.activity.getString(R.string.app_name)); assertTrue(instrumentation.targetContext.packageName, instrumentation.targetContext.packageName == BuildConfig.APPLICATION_ID) }
     @Test fun chatArtifactAndApproval() {
-        waitForText("Beda RAM dan swap"); capture("01-chats"); tapText("Obrolan baru"); waitForText("Bismillah"); capture("02-new-chat")
+        waitForText("Beda RAM dan swap"); capture("01-chats"); tapText("Obrolan baru"); waitForText("Mulai dari mana?"); capture("02-new-chat")
         sendMessage("tolong bikin kalkulator"); waitForText("Kalkulator patungannya jadi"); capture("03-chat"); tapText("langkah"); capture("03-steps")
         tapText("Patungan"); app.waitUntilDoesNotExist(hasText("halamannya", substring = true, ignoreCase = true), 30_000); Thread.sleep(3000); app.waitForIdle(); capture("04-artifact"); checkArtifactPage(); tapIcon("Kembali"); waitForText("Kalkulator patungannya jadi")
         sendMessage("hapus log lama"); waitForText("rm -r logs/2026-11"); waitUntilWhole("Sekali ini"); capture("05-approval"); tapText("Sekali ini"); waitForText("sudah dihapus"); capture("06-approval-answered")
         tapIcon("Kembali"); waitForText("Beda RAM dan swap"); app.onNodeWithTag("search").performTextInput("swap"); app.waitUntilDoesNotExist(hasText("Kosakata minggu pertama"), 10_000); capture("07-search")
     }
+    /** The heading of a new chat is the agent's own greeting, in its own language, and neutral when it has none. */
+    @Test fun agentGreeting() {
+        waitForText("Beda RAM dan swap"); tapText("Obrolan baru"); waitForText("Mulai dari mana?"); tapText("Tanpa proyek"); waitForText("Dijawab agent utama"); tapText("Warung Mbok Sri"); waitForText("Mau bikin apa buat warung hari ini?"); capture("48-agent-greeting")
+        tapText("Warung Mbok Sri"); tapText("Belajar Korea"); waitForText("Mulai dari mana?")
+    }
     @Test fun menusAndDialogs() {
-        waitForText("Beda RAM dan swap"); tapText("Obrolan baru"); waitForText("Bismillah"); tapText("Tanpa proyek"); waitForText("Dijawab agent utama"); capture("08-project-menu")
+        waitForText("Beda RAM dan swap"); tapText("Obrolan baru"); waitForText("Mulai dari mana?"); tapText("Tanpa proyek"); waitForText("Dijawab agent utama"); capture("08-project-menu")
         tapText("Belajar Korea"); app.onNodeWithTag("message-input").performTextInput("draf"); capture("08-draft"); tapIcon("Kembali")
         tapText("Beda RAM dan swap"); tapIcon("Pilihan lain"); waitForText("Hapus obrolan"); capture("09-chat-menu"); tapText("Hapus obrolan"); waitForText("Hapus obrolan ini?"); capture("09-delete-dialog"); tapText("Batal")
     }
@@ -218,9 +223,9 @@ class ScreensTest(private val theme: String) {
         shellCommand("settings put system font_scale 1.6"); Thread.sleep(2500)
         waitForText("Cari obrolan")
         // Chats that earlier tests started may push the sample ones below the screen at this size, so any loaded chat will do.
-        app.waitUntilAtLeastOneExists(hasText("baru saja", substring = true) or hasText("lalu", substring = true), 20_000); capture("30-large-chats"); tapText("Obrolan baru"); waitForText("Bismillah"); capture("31-large-new-chat")
+        app.waitUntilAtLeastOneExists(hasText("baru saja", substring = true) or hasText("lalu", substring = true), 20_000); capture("30-large-chats"); tapText("Obrolan baru"); waitForText("Mulai dari mana?"); capture("31-large-new-chat")
         sendMessage("hapus log lama"); waitForText("rm -r logs/2026-11"); capture("32-large-approval"); tapIcon("Kembali"); tab("Proyek"); tapText("Warung Mbok Sri"); waitForText("Menu warung"); capture("33-large-project")
         tapIcon("Kembali"); tab("Artifacts"); waitForText("Kosakata minggu 1"); capture("34-large-gallery")
-        tab("Obrolan"); tapIcon("Bahasa"); tapText("English"); waitForText("New chat"); capture("35-large-english"); tapText("New chat"); waitForText("where shall we start?"); capture("36-large-english-new-chat")
+        tab("Obrolan"); tapIcon("Bahasa"); tapText("English"); waitForText("New chat"); capture("35-large-english"); tapText("New chat"); waitForText("Where shall we start?"); capture("36-large-english-new-chat")
     }
 }

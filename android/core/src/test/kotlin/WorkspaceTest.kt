@@ -29,6 +29,15 @@ class WorkspaceTest {
     @Test fun `searching and deleting chats`() = runCase { _, _, r -> val h = r.search("swap"); assertEquals("Beda RAM dan swap", h.single().title); r.discard(h.single().id); r.refresh(); assertTrue(r.contents.value.chatsIn(null).isEmpty()) }
 
     private suspend fun openChat(s: CoroutineScope, n: Nouride, agent: String, text: String, files: List<Upload> = emptyList()): Pair<Chat, Job> { val o = Chat(n, agent); val k = o.send(text, files); return o to s.launch(Dispatchers.Default) { o.follow(k.sessionId, k.chatId, FakeServer.GATEWAY) } }
+    @Test fun `a greeting comes from the agent's own IDENTITY file`() = runCase { _, n, _ ->
+        val r = Workspace(n); r.greet(null); assertEquals(emptyMap(), r.contents.value.greetings, "no agent known yet"); r.refresh(); r.greet(null); r.greet("warung"); r.greet("korea"); r.greet("gone")
+        assertEquals(mapOf(FakeServer.AGENT to "", "warung" to "Mau bikin apa buat warung hari ini?", "korea" to "", "gone" to ""), r.contents.value.greetings)
+        n.saveFile("warung", "IDENTITY.md", "- **Name:** Warung", n.files("warung", "IDENTITY.md")); r.greet("warung"); assertEquals("", r.contents.value.greetings["warung"], "taken out of the file")
+    }
+    @Test fun `the greeting line in the shapes people write it`() {
+        for ((text, expected) in listOf("- **Greeting:** Halo: apa kabar?" to "Halo: apa kabar?", "greeting : Hi" to "Hi", "* __Greeting__: Hey" to "Hey", "Greeting:" to "", "- **Headline:** Greeting: no" to "", "Greetings from Bio" to "", "" to "")) assertEquals(expected, Workspace.greetingIn("# IDENTITY\r\n\r\n- **Name:** A\r\n$text\r\n"), text)
+        assertEquals(120, Workspace.greetingIn("Greeting: " + "a".repeat(400)).length)
+    }
     @Test fun `an approval is shown, answered, and the work goes on`() = runCase { _, n, _ ->
         val (o, j) = openChat(this, n, FakeServer.AGENT, "hapus log lama"); val i = o.state.first { it.exchanges.lastOrNull()?.approvals != null }.exchanges.last().approvals!!
         assertEquals("rm -r logs/2026-11", i.contents); o.respond(i.id, Decision.Once); assertEquals("Log bulan November sudah dihapus.", o.state.first { it.exchanges.last().state == TurnState.Done }.exchanges.last().answer)

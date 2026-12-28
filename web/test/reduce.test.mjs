@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { approvalOf, artifactId, artifactOfPage, turnOf } from "../src/engine/reduce.ts";
+import { approvalOf, artifactId, artifactOfPage, greetingIn, turnOf } from "../src/engine/reduce.ts";
 import { say, t, tell } from "../src/words.ts";
 
 test("artifact addresses", () => {
@@ -8,6 +8,10 @@ test("artifact addresses", () => {
   assert.equal(artifactOfPage("/automations/x"), null);
   assert.equal(artifactId("nova", "artifacts/menu/recap.html"), "nova:menu");
   assert.equal(artifactId("nova", "artifacts/one.html"), "nova:artifacts/one.html");
+});
+test("the greeting line in the shapes people write it", () => {
+  for (const [text, expected] of [["- **Greeting:** Halo: apa kabar?", "Halo: apa kabar?"], ["greeting : Hi", "Hi"], ["* __Greeting__: Hey", "Hey"], ["Greeting:", ""], ["- **Headline:** Greeting: no", ""], ["Greetings from Bio", ""], ["", ""]]) assert.equal(greetingIn(`# IDENTITY\r\n\r\n- **Name:** A\r\n${text}\r\n`), expected, text);
+  assert.equal(greetingIn(`Greeting: ${"a".repeat(400)}`).length, 120); assert.equal(greetingIn(undefined), "");
 });
 test("history: one card per folder, files get addresses, self-started turns have no bubble", () => {
   const page = (f) => `/artifacts/nova/artifacts/menu/${f}`;

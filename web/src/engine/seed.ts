@@ -15,7 +15,7 @@ export function seed(now = Date.now()): State {
   });
 
   return {
-    phase: "ready", main: { name: "Agent utama", model: "deepseek-v4-pro" }, models: Object.fromEntries(["", "warung", "paper", "korea"].map((k) => [k, MODELS])), efforts: EFFORTS,
+    phase: "ready", main: { name: "Agent utama", model: "deepseek-v4-pro" }, greetings: { "": "", warung: "Mau bikin apa buat warung hari ini?", paper: "", korea: "" }, models: Object.fromEntries(["", "warung", "paper", "korea"].map((k) => [k, MODELS])), efforts: EFFORTS,
     projects: [
       {
         id: "warung", name: "Warung Mbok Sri", about: "Menu, promosi, dan catatan jualan", model: "deepseek-v4-pro", updatedAt: now - 25 * MIN,

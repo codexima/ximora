@@ -163,6 +163,8 @@ export interface State {
   notice?: Said;
   /** Name and model of the main agent. */
   main: { name: string; model: string };
+  /** How each agent opens a new chat, in its own words; "" when it has none. Keyed like `models`, missing until it is read. */
+  greetings: Record<string, string>;
   /** Model choices per project; "" for the main agent. */
   models: Record<string, Option[]>;
   efforts: Option[];
@@ -193,6 +195,8 @@ export interface Engine {
 
   /** GET /sessions/:id/turns, /chat/choices */
   openChat(id: string): void;
+  /** GET /agents/:id/files/IDENTITY.md, for its greeting; null: the main agent */
+  greet(projectId: string | null): void;
   /** GET /agents/:id/files/*, /knowledge, and the agent's artifacts */
   openProject(id: string): void;
   /** Lists per agent, combined */

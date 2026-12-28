@@ -12,7 +12,7 @@ import java.text.Normalizer
 data class Project(val id: String, val name: String, val caption: String, val model: String)
 data class ProjectContents(val instructions: String, val notes: String, val files: List<WireDocument>)
 data class ArtifactCard(val page: ArtifactPage, val title: String, /** `html`, `markdown`, `table` and so on, as Nouride names it. */ val kind: String, val pages: Int = 1)
-data class WorkspaceState(val ready: Boolean = false, val main: String = "", val projects: List<Project> = emptyList(), val chats: List<WireSession> = emptyList(), val artifact: List<ArtifactCard> = emptyList()) {
+data class WorkspaceState(val ready: Boolean = false, val main: String = "", val projects: List<Project> = emptyList(), val chats: List<WireSession> = emptyList(), val artifact: List<ArtifactCard> = emptyList(), /** How each agent opens a new chat, in its own words; "" when it has none, missing until it is read. */ val greetings: Map<String, String> = emptyMap()) {
     fun chatsIn(project: String?) = chats.filter { it.agentId == (project ?: main) }
     fun projectName(agent: String) = projects.find { it.id == agent }?.name
 }
@@ -49,6 +49,12 @@ class Workspace(private val nouride: Nouride) {
     /** What a project's tile is drawn from. Outside every project it is the app's own tile. */
     fun tileSeed(agent: String) = agent.takeIf { contents.value.projectName(it) != null } ?: "main"
 
+    /** Read again on every visit, because the owner or the agent may have changed it. Without an answer, what was known stays. */
+    suspend fun greet(project: String?) {
+        val agent = project ?: _contents.value.main.ifEmpty { return }
+        val g = try { greetingIn(nouride.files(agent, "IDENTITY.md")) } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { _contents.value.greetings[agent].orEmpty() }
+        _contents.update { it.copy(greetings = it.greetings + (agent to g)) }
+    }
     suspend fun openProject(id: String): ProjectContents = coroutineScope {
         val instructions = async { nouride.files(id, "SOUL.md") }; val notes = async { nouride.files(id, "MEMORY.md") }
         val files = async { knowledge(id)?.let { nouride.listDocuments(it) }.orEmpty() }
@@ -72,6 +78,9 @@ class Workspace(private val nouride: Nouride) {
     private suspend fun knowledge(id: String) = nouride.knowledge().find { !it.archived && it.agents == listOf(id) }?.id
 
     companion object {
+        /** The `Greeting:` line of an agent's IDENTITY.md, beside the `Name:` and `Headline:` that Nouride keeps there. Shown as plain text, and cut when it is no longer a greeting. */
+        fun greetingIn(identity: String) = identity.lineSequence().map { it.replace(Regex("^\\s*[-*+]\\s+"), "").replace(Regex("\\*\\*|__"), "").trim() }
+            .firstOrNull { it.startsWith("greeting", ignoreCase = true) && it.drop(8).trimStart().startsWith(":") }?.substringAfter(":")?.trim().orEmpty().let { if (it.length > 120) it.take(119).trimEnd() + "…" else it }
         fun prettify(name: String) = name.replace(Regex("[-_]"), " ").replaceFirstChar { it.uppercase() }
         /** Lowercase letters, digits and hyphens, without clashing with an existing one. */
         fun newId(name: String, taken: Set<String>): String {

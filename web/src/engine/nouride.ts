@@ -6,7 +6,7 @@
  * XMLHttpRequest) or redirects to the login page. What tells it apart from Nouride's 401: Nouride always answers in JSON.
  */
 import { EFFORTS, effortName, modelName, type Artifact, type Chat, type Engine, type Option, type Project, type RemoteArtifacts, type State, type Turn } from "./types";
-import { Live, approvalOf, artifactId, cardsOf, turnOf } from "./reduce";
+import { Live, approvalOf, artifactId, cardsOf, greetingIn, turnOf } from "./reduce";
 import { follow as followStream } from "./stream";
 import { tell, type Said } from "../words";
 import type { Row, WireAgent, WireApproval, WireChoices, WireCollection, WireSession, WireTranscript } from "./wire";
@@ -20,7 +20,7 @@ class Refused extends Error { constructor(readonly said: Said, readonly status: 
 class Shut extends Refused {}
 
 export function nourideEngine(base = "/api/control"): Engine {
-  let state: State = { chats: [], projects: [], artifacts: [], phase: "loading", main: { name: "", model: "" }, models: {}, efforts: EFFORTS };
+  let state: State = { chats: [], projects: [], artifacts: [], phase: "loading", main: { name: "", model: "" }, greetings: {}, models: {}, efforts: EFFORTS };
   let mainId = "", agents: WireAgent[] = [], stream: ReturnType<typeof followStream> | undefined, tmp = 0;
   const subs = new Set<() => void>(), keys = new Map<string, WireSession>(), live = new Map<string, Live>(), replaying = new Map<string, Row[]>();
   const approvals = new Map<string, NonNullable<Turn["approval"]>>(), collections = new Map<string, string>(), sent = new Map<string, string>();
@@ -292,6 +292,12 @@ export function nourideEngine(base = "/api/control"): Engine {
       void loadModels(c.projectId).catch(() => {});
       if (!c.loaded) void attempt(() => loadWhole(id));
       void attempt(async () => { const x = await call<WireChoices>(`/chat/choices?session=${at(id)}`); editChat(id, (y) => ({ ...y, model: x.model.chosen ?? x.model.own, effort: x.effort.chosen ?? x.effort.own ?? "" })); });
+    },
+    greet(projectId) {
+      const agent = agentOf(projectId), key = projectId ?? "";
+      if (!agent) return set({ greetings: { ...state.greetings, [key]: "" } });
+      // Without an answer the app's own words will do, so a failure stays quiet and leaves what is already known.
+      void file(agent, "IDENTITY.md").then(greetingIn, () => state.greetings[key] ?? "").then((g) => { if (g !== state.greetings[key]) set({ greetings: { ...state.greetings, [key]: g } }); });
     },
     openProject(id) {
       void loadModels(id).catch(() => {});

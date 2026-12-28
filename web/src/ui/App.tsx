@@ -86,16 +86,19 @@ function ChatMenu({ chat, engine, close, gone }: { chat: Chat; engine: Engine; c
 }
 
 function Home({ engine }: { engine: Engine }) {
-  const { projects, main, models, efforts } = engine.get();
+  const { projects, main, models, efforts, greetings } = engine.get();
   const [pid, setPid] = useState<string | null>(null), [pick, setPick] = useState<{ model?: string; effort?: string }>({});
   const project = projects.find((p) => p.id === pid), own = project?.model ?? main.model;
+  // What an agent says is its own to decide. The app only has a neutral line, for an agent without a greeting.
+  const greeting = greetings[pid ?? ""];
+  useEffect(() => engine.greet(pid), [pid, main.name]);
   const send = (text: string, files: FileRef[] = []) => void engine.send(null, { text, files, projectId: pid, ...pick }).then((id) => id && go(id));
   const pickProject = (id: string | null) => { setPid(id); setPick({}); if (id) engine.openProject(id); };
   return (
     <div className="scroll home">
       <div className="awning"><Tile seed="main" scale={56} /></div>
       <div className="col">
-        <div className="hello"><Mascot is="hello" size={96} /><h1>{t("Bismillah, where shall we start?")}</h1></div>
+        <div className="hello"><Mascot is="hello" size={96} /><h1 style={greeting === undefined ? { visibility: "hidden" } : undefined}>{greeting || t("Where shall we start?")}</h1></div>
         <Composer id="new" placeholder={t("Write anything")} models={models[pid ?? ""] ?? []} efforts={efforts} prototype={engine.prototype} model={pick.model ?? own} effort={pick.effort ?? (engine.prototype ? "medium" : "")} onModel={(m, e) => setPick({ ...(m !== own ? { model: m } : {}), ...(e ? { effort: e } : {}) })} onSend={(o) => send(o.text, o.files)}
           project={project} projects={projects} onProject={pickProject} />
         {engine.prototype && <><ul className="starts">{START.map((s) => <li key={s}><button type="button" onClick={() => send(s)}>{s}</button></li>)}</ul>
