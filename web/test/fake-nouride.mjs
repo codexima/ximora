@@ -1,6 +1,6 @@
 /**
  * A fake Nouride for testing the connection. Written from its contract (docs/EVENTS.md and the control routes), not from
- * its code, so passing here doesn't yet mean passing on the real Nouride. Serves dist-nouride at /paimon/ on the same origin.
+ * its code, so passing here doesn't yet mean passing on the real Nouride. Serves dist-nouride at /ximora/ on the same origin.
  *
  * With GATE=1 a fake Cloudflare Access stands in front: every address needs a CF_Authorization cookie, except
  * /artifact/*. Its login page is on another origin (PORT+1), like the real one.
@@ -11,7 +11,7 @@ import { createHash } from "node:crypto";
 import { join, extname, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 
-const PORT = Number(process.env.PORT ?? 4180), here = dirname(fileURLToPath(import.meta.url)), DIST = join(here, "../dist-nouride"), GATE = process.env.GATE === "1", LOGIN = `http://127.0.0.1:${PORT + 1}`;
+const PORT = Number(process.env.PORT ?? 4180), here = dirname(fileURLToPath(import.meta.url)), DIST = join(here, "../dist-nouride"), GATE = process.env.GATE === "1", OWN = process.env.BRAND_FILES, LOGIN = `http://127.0.0.1:${PORT + 1}`;
 let epoch = "e1", access = 1, session = 1;
 const sha = (s) => createHash("sha256").update(s).digest("hex"), sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 /** The content policy that the file server on the VPS sets, read from the real file so the tests use what gets deployed. */
@@ -63,7 +63,7 @@ http.createServer(async (req, res) => {
   const send = (status, body, type = "application/json", extra = {}) => { res.writeHead(status, { "content-type": type, ...extra }); res.end(type === "application/json" ? JSON.stringify(body) : body); };
   const chunks = []; for await (const c of req) chunks.push(c); const raw = Buffer.concat(chunks);
   // Only for tests: outside the gate.
-  if (p === "/__access") return send(302, "", "text/plain", { location: q.back ?? "/paimon/", "set-cookie": `CF_Authorization=a${access}; Path=/; HttpOnly; SameSite=Lax` });
+  if (p === "/__access") return send(302, "", "text/plain", { location: q.back ?? "/ximora/", "set-cookie": `CF_Authorization=a${access}; Path=/; HttpOnly; SameSite=Lax` });
   if (p === "/__expire") { if (q.what === "access") access++; else { session++; tickets.clear(); } watchers.forEach((w) => w.end()); watchers.clear(); return send(200, {}); }
   if (p === "/__cut") { watchers.forEach((w) => w.destroy()); watchers.clear(); return send(200, {}); }
   if (p === "/__epoch") { epoch = `e${Date.now()}`; watchers.forEach((w) => w.end()); watchers.clear(); return send(200, {}); }
@@ -73,7 +73,7 @@ http.createServer(async (req, res) => {
     return send(302, "", "text/plain", { location: `${LOGIN}/?back=${encodeURIComponent(`http://${req.headers.host}${p}`)}` });
   }
   if (p === "/sign-in" || p === "/dashboard/login") return send(200, "ok", "text/plain", { "set-cookie": `session=${session}; Path=/; HttpOnly; SameSite=Lax` });
-  if (p.startsWith("/paimon")) { const f = join(DIST, p.replace("/paimon", "") === "/" || p === "/paimon" ? "index.html" : p.replace("/paimon", "")); if (!f.startsWith(DIST) || !existsSync(f)) return send(404, "not found", "text/plain"); return send(200, readFileSync(f), { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".css": "text/css", ".woff2": "font/woff2" }[extname(f)] ?? "application/octet-stream", { "content-security-policy": CSP, "x-content-type-options": "nosniff", "referrer-policy": "same-origin" }); }
+  if (p.startsWith("/ximora")) { const own = OWN && join(OWN, p.slice(8)), f = own && extname(own) && own.startsWith(OWN) && existsSync(own) ? own : join(DIST, p.replace("/ximora", "") === "/" || p === "/ximora" ? "index.html" : p.replace("/ximora", "")); if ((f !== own && !f.startsWith(DIST)) || !existsSync(f)) return send(404, "not found", "text/plain"); return send(200, readFileSync(f), { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".css": "text/css", ".woff2": "font/woff2", ".json": "application/json; charset=utf-8", ".svg": "image/svg+xml" }[extname(f)] ?? "application/octet-stream", { "content-security-policy": CSP, "x-content-type-options": "nosniff", "referrer-policy": "same-origin" }); }
   if (p.startsWith("/artifact/")) {
     const [, , ticket, name] = p.split("/"), t = tickets.get(ticket), dest = req.headers["sec-fetch-dest"];
     seen.push({ name, dest, site: req.headers["sec-fetch-site"], cookie: !!req.headers.cookie });
@@ -95,7 +95,7 @@ http.createServer(async (req, res) => {
   const parts = p.slice("/api/control/".length).split("/").map(decodeURIComponent), route = `${req.method} ${parts.join("/")}`, [a, b, c] = parts;
   const names = [...raw.toString("latin1").matchAll(/filename="([^"]*)"/g)].map((m) => m[1]);
   const agent = q.agent ?? body.agent, path = q.path ?? body.path;
-  if (route === "GET auth/me") return send(200, { kind: "user", role: "admin", actor: "aan", user: { id: "u1" } });
+  if (route === "GET auth/me") return send(200, { kind: "user", role: "admin", actor: "admin", user: { id: "u1" } });
   if (route === "GET status") return send(200, { status: "ok", orchestrator: "nouva", agents, gateways: [] });
   if (route === "GET sessions") { const list = sessions.filter((s) => (!q.agent || s.agentId === q.agent) && (!q.q || turns.some((t) => t.sessionId === s.id && `${t.prompt} ${t.reply}`.toLowerCase().includes(q.q)))); return send(200, { sessions: [...list].sort((x, y) => y.updatedAt - x.updatedAt), total: list.length }); }
   if (a === "sessions" && c === "turns") return send(200, { session: { id: b, writable: !b.includes("telegram") }, earlier: [], turns: turns.filter((t) => t.sessionId === b && t.status !== "running") });
@@ -136,7 +136,7 @@ http.createServer(async (req, res) => {
     if (b === "edit") { let now = text; for (const e of body.edits) { if (!now.includes(`data-mid='${e.id}'`) || !now.includes(e.before[0])) return send(409, { error: "changed meanwhile", plain: "The agent changed these words meanwhile." }); now = now.replace(e.before[0], e.after[0]); } files[agent][path] = now; return send(200, { ok: true, saved: body.edits.map((e) => e.id), sha256: sha(now), logged: true }); }
   }
   console.error("unknown route", route); send(404, { error: `no route ${route}` });
-}).listen(PORT, "localhost", () => console.log(`Fake Nouride at http://localhost:${PORT}/paimon/ (open /sign-in first)`));
+}).listen(PORT, "localhost", () => console.log(`Fake Nouride at http://localhost:${PORT}/ximora/ (open /sign-in first)`));
 sessions.push({ id: "warung:telegram:main:55", agentId: "warung", chatId: "55", gatewayId: "telegram:main", updatedAt: Date.now() - 9e6, kind: "private", title: "Dari Telegram" });
 turns.push({ id: "told", sessionId: "warung:telegram:main:55", agentId: "warung", chatId: "55", prompt: "ada soto?", reply: "Ada, 17.000.", steps: [], status: "done", startedAt: Date.now() - 9e6, endedAt: Date.now() - 9e6 + 900, toolCalls: 0 });
 if (GATE) http.createServer((req, res) => { const back = new URL(new URL(req.url, LOGIN).searchParams.get("back") ?? "http://localhost/"); res.writeHead(200, { "content-type": "text/html" }); res.end(`<title>Fake Access</title><a id="sign-in" href="${back.origin}/__access?back=${encodeURIComponent(back.pathname)}">Masuk</a>`); }).listen(PORT + 1, "127.0.0.1");

@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">PAIMON</string>
+    <!-- The name comes from the brand: see app/build.gradle.kts. -->
     <color name="backdrop">#ffffff</color>
-    <style name="Paimon" parent="@android:style/Theme.Material.Light.NoActionBar"><item name="android:windowBackground">@color/backdrop</item></style>
+    <style name="App" parent="@android:style/Theme.Material.Light.NoActionBar"><item name="android:windowBackground">@color/backdrop</item></style>
 </resources>

@@ -11,8 +11,8 @@ const open = async (name, channel) => {
   const p = await b.newPage(); await p.setViewport({ width: 390, height: 760, deviceScaleFactor: 2 });
   const [host] = [new URL(A).hostname]; await p.setCookie({ name: "nouride_session", value: "secret", domain: host, path: "/" });
   await p.setRequestInterception(true);
-  p.on("request", (r) => r.url() === `${A}/__paimon/frame.html` ? r.respond({ status: 200, contentType: "text/html", headers: { "content-security-policy": `default-src 'none'; script-src 'nonce-abc'; style-src 'unsafe-inline'; frame-src ${A}/artifact/; base-uri 'none'; form-action 'none'` }, body: framePage }) : r.url().startsWith(`${A}/artifact/`) ? r.continue() : r.abort());
-  await p.goto(`${A}/__paimon/frame.html`);
+  p.on("request", (r) => r.url() === `${A}/__app/frame.html` ? r.respond({ status: 200, contentType: "text/html", headers: { "content-security-policy": `default-src 'none'; script-src 'nonce-abc'; style-src 'unsafe-inline'; frame-src ${A}/artifact/; base-uri 'none'; form-action 'none'` }, body: framePage }) : r.url().startsWith(`${A}/artifact/`) ? r.continue() : r.abort());
+  await p.goto(`${A}/__app/frame.html`);
   await p.evaluate((m) => { window.received = []; const c = new MessageChannel(); c.port1.onmessage = (e) => window.received.push(JSON.parse(e.data)); window.postMessage(JSON.stringify(m), "*", [c.port2]); }, { src: await ticket(name), channel, title: name });
   await new Promise((r) => setTimeout(r, 1200)); return p;
 };
@@ -20,7 +20,7 @@ const plain = await b.newPage(); assert.equal((await plain.goto(await ticket("pa
 const u = await open("uji", "k".repeat(32)), received = await u.evaluate(() => window.received);
 const reports = received.filter((x) => x.kind === "probe"); assert.equal(reports.length, 1); console.log("ok  only the report with the right channel is passed on");
 for (const [k, v] of Object.entries(JSON.parse(reports[0].payload).results)) { assert.equal(v, "denied", k); console.log("ok  denied:", k); }
-assert.equal(u.url(), `${A}/__paimon/frame.html`); assert.ok(received.some((x) => x.kind === "loaded"));
+assert.equal(u.url(), `${A}/__app/frame.html`); assert.ok(received.some((x) => x.kind === "loaded"));
 const k = await open("patungan", "m".repeat(32)); const f = k.frames().find((x) => x.url().includes("/artifact/"));
 await f.$eval("#o", (e) => { e.value = "4"; e.dispatchEvent(new Event("input")); }); assert.match(await f.$eval("#h", (e) => e.textContent), /71\.000/); console.log("ok  the calculator works inside the frame");
 if (process.argv[3]) await k.screenshot({ path: process.argv[3] });

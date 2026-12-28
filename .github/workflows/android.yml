@@ -2,7 +2,7 @@ name: Android
 on:
   push:
     branches: [main]
-    paths: ["android/**", "shared/**", ".github/workflows/android.yml"]
+    paths: ["android/**", "shared/**", "brands/**", ".github/workflows/android.yml"]
   workflow_dispatch:
 permissions:
   contents: read
@@ -20,18 +20,24 @@ jobs:
         with: { distribution: temurin, java-version: "21", cache: gradle }
       - name: Fixed signing key, if the secrets exist
         env:
-          KEYSTORE: ${{ secrets.PAIMON_KEYSTORE_B64 }}
-          PASSWORD: ${{ secrets.PAIMON_KEYSTORE_PASSWORD }}
-          ALIAS: ${{ secrets.PAIMON_KEY_ALIAS }}
+          KEYSTORE: ${{ secrets.APP_KEYSTORE_B64 }}
+          PASSWORD: ${{ secrets.APP_KEYSTORE_PASSWORD }}
+          ALIAS: ${{ secrets.APP_KEY_ALIAS }}
         run: |
           if [ -z "$KEYSTORE" ]; then echo "Using a one-off debug key."; exit 0; fi
           printf %s "$KEYSTORE" | base64 -d > "$RUNNER_TEMP/keystore"
-          { echo "PAIMON_KEYSTORE=$RUNNER_TEMP/keystore"; echo "PAIMON_KEYSTORE_PASSWORD=$PASSWORD"; echo "PAIMON_KEY_ALIAS=$ALIAS"; } >> "$GITHUB_ENV"
+          { echo "APP_KEYSTORE=$RUNNER_TEMP/keystore"; echo "APP_KEYSTORE_PASSWORD=$PASSWORD"; echo "APP_KEY_ALIAS=$ALIAS"; } >> "$GITHUB_ENV"
       - run: node ../shared/check.mjs
-      - run: ./gradlew :core:test :app:assembleDebug :app:lintDebug --continue
-      - run: mv app/build/outputs/apk/debug/app-debug.apk "$RUNNER_TEMP/paimon-0.2.${{ github.run_number }}.apk"
+      - run: ./gradlew :core:test :app:assembleDebug :app:lintXimoraDebug --continue
+      # One APK for each folder in brands/.
+      - run: |
+          mkdir "$RUNNER_TEMP/apks"
+          for f in app/build/outputs/apk/*/debug/*.apk; do b=$(basename "$(dirname "$(dirname "$f")")"); mv "$f" "$RUNNER_TEMP/apks/$b-0.2.${{ github.run_number }}.apk"; done
+          ls -l "$RUNNER_TEMP/apks"
       - uses: actions/upload-artifact@v7
-        with: { path: "${{ runner.temp }}/paimon-0.2.${{ github.run_number }}.apk", archive: false, retention-days: 90 }
+        with: { path: "${{ runner.temp }}/apks/ximora-0.2.${{ github.run_number }}.apk", archive: false, retention-days: 90 }
+      - uses: actions/upload-artifact@v7
+        with: { path: "${{ runner.temp }}/apks/paimon-0.2.${{ github.run_number }}.apk", archive: false, retention-days: 90 }
       - if: failure()
         uses: actions/upload-artifact@v7
         with: { name: reports, path: "android/**/build/reports/**", retention-days: 7 }
@@ -39,7 +45,7 @@ jobs:
   screens:
     if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[screens]')
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 60
     defaults: { run: { working-directory: android } }
     steps:
       - uses: actions/checkout@v6
@@ -56,8 +62,8 @@ jobs:
           export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools:$PATH"
           IMAGE="system-images;android-36;google_apis;x86_64"
           yes 2>/dev/null | sdkmanager --install "$IMAGE" emulator platform-tools > /dev/null
-          echo no | avdmanager create avd -n paimon -k "$IMAGE" -d pixel_7
-          nohup emulator -avd paimon -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none > "$RUNNER_TEMP/emulator.log" 2>&1 &
+          echo no | avdmanager create avd -n phone -k "$IMAGE" -d pixel_7
+          nohup emulator -avd phone -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none > "$RUNNER_TEMP/emulator.log" 2>&1 &
           for i in $(seq 1 120); do
             [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ] && break
             if [ "$i" = 120 ] || ! kill -0 $!; then echo "Emulator did not start:"; df -h / | tail -1; tail -40 "$RUNNER_TEMP/emulator.log"; exit 1; fi
@@ -66,13 +72,15 @@ jobs:
           for s in window_animation_scale transition_animation_scale animator_duration_scale; do adb shell settings put global $s 0; done
           # A slow machine can make the system itself look stuck. Its dialog would cover the app in every screenshot.
           adb shell settings put global hide_error_dialogs 1
-      - run: ./gradlew :app:connectedDebugAndroidTest
+      - run: ./gradlew :app:connectedXimoraDebugAndroidTest
+      - run: ./gradlew :app:connectedPaimonDebugAndroidTest
+        if: success() || failure()
       - name: Result of each test
         if: always()
-        run: find app/build/outputs/androidTest-results -name '*.xml' -exec cat {} + | grep -E '<testcase|<failure|^(java|kotlin|androidx|org.junit)|at (id\.paimon|androidx\.compose\.(foundation|material3))' | cut -c1-900 || true
+        run: find app/build/outputs/androidTest-results -name '*.xml' -exec cat {} + | grep -E '<testcase|<failure|^(java|kotlin|androidx|org.junit)|at (ximora|androidx\.compose\.(foundation|material3))' | cut -c1-900 || true
       - name: Contrast on each screen
         if: always()
-        run: '"$ANDROID_HOME/platform-tools/adb" logcat -d -v raw -s paimon-screens:I || true'
+        run: '"$ANDROID_HOME/platform-tools/adb" logcat -d -v raw -s screens:I || true'
       - if: always()
         uses: actions/upload-artifact@v7
         with: { name: screens, path: "android/app/build/outputs/connected_android_test_additional_output/**\nandroid/app/build/reports/androidTests/**", retention-days: 14 }

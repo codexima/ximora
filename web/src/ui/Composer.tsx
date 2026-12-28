@@ -32,7 +32,7 @@ export function Composer({ id, placeholder, busy, pointed, onUnpoint, onSend, on
   model: string; effort: string; models: Option[]; efforts: Option[]; prototype: boolean; onModel(model: string, effort: string): void;
   project?: Project; projects?: Project[]; onProject?(id: string | null): void; focusOn?: unknown;
 }) {
-  const [text, setText] = useKept(`paimon-draft-${id}`, "");
+  const [text, setText] = useKept(`ximora-draft-${id}`, "");
   const [files, setFiles] = useState<FileRef[]>([]);
   const area = useRef<HTMLTextAreaElement>(null), pick = useRef<HTMLInputElement>(null);
   useEffect(() => { const a = area.current; if (a) { a.style.height = "auto"; a.style.height = `${Math.min(a.scrollHeight, 220)}px`; } }, [text]);

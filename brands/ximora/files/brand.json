@@ -1,0 +1,7 @@
+{
+  "name": "Ximora",
+  "icon": "icon.svg",
+  "art": "art.json",
+  "cover": { "colors": 0, "pattern": 3 },
+  "android": { "applicationId": "ximora.app" }
+}

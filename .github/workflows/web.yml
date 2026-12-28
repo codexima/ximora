@@ -2,7 +2,7 @@ name: Web
 on:
   push:
     branches: [main]
-    paths: ["web/**", "shared/**", ".github/workflows/web.yml"]
+    paths: ["web/**", "shared/**", "brands/**", ".github/workflows/web.yml"]
   workflow_dispatch:
 permissions:
   contents: read
@@ -20,4 +20,4 @@ jobs:
       - run: npm run build:nouride
       - run: node ../shared/check.mjs
       - uses: actions/upload-artifact@v7
-        with: { name: paimon-web, path: web/dist-nouride, retention-days: 90 }
+        with: { name: ximora-web, path: web/dist-nouride, retention-days: 90 }

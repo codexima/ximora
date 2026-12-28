@@ -10,7 +10,7 @@ const SCRIPT = /<script\b[\s\S]*?<\/script>/gi;
  * /artifacts/edit-view; in the prototype its content is placed directly. The rules for direct editing mirror Nouride:
  * page scripts don't run while editing, so only words that are really written in the file can be changed.
  */
-const BRIDGE = `<script data-bridge>(()=>{let mode='MODE';const say=m=>parent.postMessage({paimon:1,...m},'*');
+const BRIDGE = `<script data-bridge>(()=>{let mode='MODE';const say=m=>parent.postMessage({ximora:1,...m},'*');
 const css=document.createElement('style');css.dataset.bridge='';css.textContent='[data-hit]{outline:3px solid #c92f5f!important;outline-offset:2px;cursor:pointer!important}[contenteditable]{outline:2px dashed #c92f5f88;outline-offset:3px;min-width:1ch}[contenteditable]:focus{outline:2px solid #c92f5f}';document.head.append(css);
 const label=e=>{const l=e.closest('[data-label]');return (l&&l.dataset.label)||(e.textContent||e.tagName).trim().slice(0,50)};let hit;
 const mark=e=>{hit&&hit.removeAttribute('data-hit');hit=e&&(e.closest('[data-label]')||e);hit&&hit!==document.body&&hit.setAttribute('data-hit','')};
@@ -45,7 +45,7 @@ export function Frame({ html, title, mode, onGo, onPoint, onDirty, onHtml, handl
 
   useEffect(() => {
     const hear = (e: MessageEvent) => {
-      if (e.source !== ref.current?.contentWindow || !e.data?.paimon) return;
+      if (e.source !== ref.current?.contentWindow || !e.data?.ximora) return;
       const { go, point, dirty, html: read } = e.data as Record<string, unknown>;
       if (typeof go === "string") on.current.onGo(go);
       if (typeof point === "string") on.current.onPoint(point);
@@ -63,5 +63,5 @@ export function Frame({ html, title, mode, onGo, onPoint, onDirty, onHtml, handl
 
 /** The small picture on a card. In Nouride this is preview.png through GET /artifacts/picture. */
 export const Thumb = ({ a, html }: { a: Artifact; html?: string }) => (
-  <span className="thumb" aria-hidden="true">{html !== undefined ? <iframe tabIndex={-1} title="" sandbox="allow-scripts" scrolling="no" srcdoc={html} loading="lazy" /> : a.remote?.picture ? <img src={a.remote.picture} alt="" loading="lazy" /> : <Sketch seed={a.projectId ?? "paimon"} kind={a.kind} />}</span>
+  <span className="thumb" aria-hidden="true">{html !== undefined ? <iframe tabIndex={-1} title="" sandbox="allow-scripts" scrolling="no" srcdoc={html} loading="lazy" /> : a.remote?.picture ? <img src={a.remote.picture} alt="" loading="lazy" /> : <Sketch seed={a.projectId ?? "main"} kind={a.kind} />}</span>
 );

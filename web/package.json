@@ -1,9 +1,9 @@
 {
-  "name": "paimon",
+  "name": "ximora",
   "private": true,
   "version": "0.1.0",
   "type": "module",
-  "description": "Muka pribadi buat Nouride: obrolan, proyek, dan artifacts dalam satu web app.",
+  "description": "A web client for a self-hosted Nouride: chats, projects and artifacts.",
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",

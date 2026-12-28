@@ -6,7 +6,7 @@ import { EFFORTS, MODELS, type Artifact, type Chat, type Engine, type Project, t
 import { seed } from "./seed";
 import billPage from "../samples/bill1.html?raw";
 
-const KEY = "paimon-prototype-1";
+const KEY = "ximora-prototype-1";
 const FIELD = "width:100%;height:50px;border:2px solid #1c2b05;border-radius:8px;background:#fff;color:#1c2b05;font:700 18px Verdana,sans-serif;padding:0 12px";
 const tagihan2 = billPage
   .replace("<!--EXTRA-->", `<label for="step">Bulatkan ke atas</label><select id="step" style="${FIELD}"><option value="1000">Kelipatan 1.000</option><option value="5000">Kelipatan 5.000</option><option value="0">Jangan dibulatkan</option></select>`)

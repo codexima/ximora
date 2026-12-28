@@ -10,7 +10,7 @@ import { Live, approvalOf, artifactId, cardsOf, turnOf } from "./reduce";
 import { follow as followStream } from "./stream";
 import type { Row, WireAgent, WireApproval, WireChoices, WireCollection, WireSession, WireTranscript } from "./wire";
 
-const PINS = "paimon-pins";
+const PINS = "ximora-pins";
 const at = encodeURIComponent;
 /** The limit for one upload through Cloudflare on the Free and Pro plans. */
 const SEND_MAX = 100 * 1024 * 1024;
@@ -115,7 +115,7 @@ export function nourideEngine(base = "/api/control"): Engine {
       const mine = followStream(`${base}/events/stream?frames=1&tail=1`, {
         row(row) { try { onRow(row); } catch (e) { console.error("unreadable row", row.kind, e); } },
         pulse(d) { const c = state.chats.find((x) => x.turns.some((t) => t.id === d.turnId)); if (c) editTurn(c.id, d.turnId, (t) => (t.status === "running" ? { ...t, now: d.line ?? d.text } : t)); },
-        up(major) { clearTimeout(late); late = undefined; if (state.offline) set({ offline: false }); if (major !== "1") notice("Nouride-nya pakai versi aliran yang belum dikenal PAIMON. Sebagian tampilan bisa salah."); ready(); },
+        up(major) { clearTimeout(late); late = undefined; if (state.offline) set({ offline: false }); if (major !== "1") notice("Nouride-nya pakai versi aliran yang belum dikenal app ini. Sebagian tampilan bisa salah."); ready(); },
         // A brief drop isn't worth announcing.
         down() { late ??= setTimeout(() => { if (stream === mine) set({ offline: true }); }, 1500); },
         lost: () => void attempt(refresh),

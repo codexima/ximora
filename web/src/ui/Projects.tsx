@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "preact/hooks";
 import { FileText, FileUp, Plus, Trash2 } from "lucide-preact";
 import { type Artifact, type Engine, type Project } from "../engine/types";
-import { Missing, Pakis, Tile, focus, ago, go, size } from "./bits";
+import { Mascot, Missing, Tile, focus, ago, go, size } from "./bits";
 import { Composer } from "./Composer";
 import { Thumb } from "./Frame";
 
@@ -24,7 +24,7 @@ export function ArtifactsPage({ engine }: { engine: Engine }) {
   const list = artifacts.filter((a) => `${a.name} ${a.kind} ${projects.find((p) => p.id === a.projectId)?.name ?? ""}`.toLowerCase().includes(q.toLowerCase())).sort((a, b) => (b.updatedAt ?? 0) - (a.updatedAt ?? 0));
   return (
     <div className="page"><div className="head"><h1>Artifacts</h1><input id="search-artifacts" type="search" placeholder="Cari artifact" aria-label="Cari artifact" value={q} onInput={(e) => setQ(e.currentTarget.value)} /></div>
-      {list.length ? <Gallery list={list} projects={projects} /> : q ? <p className="empty">Nggak ada artifact yang cocok dengan “{q}”.</p> : <div className="nothing"><Pakis is="empty" size={120} /><p>Belum ada artifact. Minta agent bikin sesuatu di obrolan, nanti kumpul di sini.</p></div>}</div>
+      {list.length ? <Gallery list={list} projects={projects} /> : q ? <p className="empty">Nggak ada artifact yang cocok dengan “{q}”.</p> : <div className="nothing"><Mascot is="empty" size={120} /><p>Belum ada artifact. Minta agent bikin sesuatu di obrolan, nanti kumpul di sini.</p></div>}</div>
   );
 }
 
@@ -34,7 +34,7 @@ export function ProjectsPage({ engine }: { engine: Engine }) {
   return (
     <div className="page"><div className="head"><h1>Proyek</h1>{!making && <button type="button" className="chip solid" onClick={() => setMaking(true)}><Plus size={17} />Proyek baru</button>}</div>
       {making && <ProjectForm engine={engine} onDone={(id) => { setMaking(false); if (id) go(`proyek-${id}`); }} />}
-      {!projects.length && !making && <div className="nothing"><Pakis is="empty" size={120} /><p>Belum ada proyek. Satu proyek menampung obrolan, file, dan instruksinya sendiri.</p></div>}
+      {!projects.length && !making && <div className="nothing"><Mascot is="empty" size={120} /><p>Belum ada proyek. Satu proyek menampung obrolan, file, dan instruksinya sendiri.</p></div>}
       <div className="projects">{[...projects].sort((a, b) => b.updatedAt - a.updatedAt).map((p) => (
         <button key={p.id} type="button" onClick={() => go(`proyek-${p.id}`)}><Tile seed={p.id} /><span><b>{p.name}</b><span>{p.about}</span><small>{chats.filter((c) => c.projectId === p.id).length} obrolan, {p.files.length} file</small></span></button>
       ))}</div></div>

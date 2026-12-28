@@ -1,26 +1,27 @@
-tunnel: ID_TUNNEL
-credentials-file: /etc/cloudflared-paimon/paimon.json
+# An example. Fill in your own tunnel id, team, audience tag and hostname, on the server and not in the repository.
+tunnel: TUNNEL_ID
+credentials-file: /etc/cloudflared-ximora/ximora.json
 
 originRequest:
   access:
     required: true
-    teamName: NAMA_TIM
+    teamName: TEAM_NAME
     audTag:
       - AUD_TAG
 
 ingress:
   # Artifact files: guarded by Nouride tickets, not by Access.
-  - hostname: paimon.DOMAINMU
+  - hostname: chat.example.com
     path: ^/artifact/[0-9a-f]{64}/([^/\\.][^/\\]*/)*[^/\\.][^/\\]*$
     service: http://127.0.0.1:18254
     originRequest:
       access:
         required: false
-  # PAIMON web client: static files from Caddy.
-  - hostname: paimon.DOMAINMU
-    path: ^/paimon(/|$)
+  # The web client: static files from Caddy.
+  - hostname: chat.example.com
+    path: ^/ximora(/|$)
     service: http://127.0.0.1:18260
   # Everything else is Nouride.
-  - hostname: paimon.DOMAINMU
+  - hostname: chat.example.com
     service: http://127.0.0.1:18254
   - service: http_status:404

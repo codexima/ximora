@@ -3,36 +3,44 @@ import type { ComponentChildren } from "preact";
 import { marked } from "marked";
 import DOMPurify from "dompurify";
 import drawings from "../../../shared/art/shapes.json";
+import { art, brand, light, type MascotState, type Shape } from "../brand";
 
-/** Drawn by shared/draw.mjs, and used by the app too. `w` makes a shape a line; `hop` is a dot's turn to jump. */
-interface Shape { c: string; d: string; w?: number; dash?: number[]; alpha?: number; hop?: number }
-const { mark, tiles, pictures, pakis } = drawings as unknown as {
-  mark: { box: number[]; shapes: Shape[]; small: Shape[] }; tiles: { colors: string[][]; patterns: Shape[][] };
-  pictures: Record<"page" | "text" | "table" | "picture", Shape[]>; pakis: Record<PakisState, Shape[]> & { box: number[]; colors: Record<string, [string, string]> };
+const { tiles, pictures, busy } = drawings as unknown as {
+  tiles: { colors: string[][]; patterns: Shape[][] }; pictures: Record<"page" | "text" | "table" | "picture", Shape[]>; busy: { box: number[]; shapes: Shape[] };
 };
+const tileColors = () => (brand.tileColors?.length === 4 ? brand.tileColors : tiles.colors);
+/** Line settings go in `style`: as attributes, Preact would write their names in camel case, which SVG ignores. */
 const Shapes = ({ of, color }: { of: Shape[]; color(role: string): string }) => <>{of.map((s, i) => (
-  <path key={i} d={s.d} className={s.hop === undefined ? undefined : "hop"} style={{ ...(s.w ? { fill: "none", stroke: color(s.c), strokeWidth: s.w } : { fill: color(s.c) }), ...(s.hop === undefined ? {} : { "--turn": s.hop }) }} strokeLinecap={s.dash ? "butt" : "round"} strokeLinejoin="round" strokeDasharray={s.dash?.join(" ")} opacity={s.alpha} />
+  <path key={i} d={s.d} className={s.hop === undefined ? undefined : "hop"} opacity={s.alpha} style={{
+    ...(s.w ? { fill: "none", stroke: color(s.c), strokeWidth: s.w, strokeLinecap: s.dash ? "butt" : "round", strokeLinejoin: "round", strokeDasharray: s.dash?.join(" ") } : { fill: color(s.c) }),
+    ...(s.hop === undefined ? {} : { "--turn": s.hop }),
+  }} />
 ))}</>;
 
-/** The logo. Its dot is you, its spiral is memory, and the row at its foot is the agents. */
-export const Mark = ({ size = 28 }: { size?: number }) => (
-  <svg width={size} height={size} viewBox={mark.box.join(" ")} aria-hidden="true"><Shapes of={size < 32 ? mark.small : mark.shapes} color={(c) => (c === "main" ? "currentColor" : c === "you" ? "var(--roof)" : "var(--accent)")} /></svg>
-);
+/** The logo: a drawing, an image file, or the first letter of the name. */
+export function Mark({ size = 28 }: { size?: number }) {
+  if (brand.logo) return <picture className="mark"><source media="(prefers-color-scheme: dark)" srcSet={brand.logoDark ?? brand.logo} /><img src={brand.logo} width={size} height={size} alt="" /></picture>;
+  if (!art.mark) return <svg width={size} height={size} viewBox="0 0 28 28" aria-hidden="true"><rect width="28" height="28" rx="8" fill="var(--accent)" /><text x="14" y="20" style={{ textAnchor: "middle", fontSize: "17px", fontWeight: 700, fill: "var(--on)" }}>{[...brand.name][0]!.toUpperCase()}</text></svg>;
+  return <svg width={size} height={size} viewBox={art.mark.box.join(" ")} aria-hidden="true"><Shapes of={size < 32 ? art.mark.small : art.mark.shapes} color={(c) => (c === "main" ? "currentColor" : c === "you" ? "var(--roof)" : "var(--accent)")} /></svg>;
+}
 
-export type PakisState = "hello" | "working" | "asking" | "offline" | "empty";
-/** Pakis, the mascot. It only decorates: the words next to it always say the same thing. */
-export const Pakis = ({ is, size }: { is: PakisState; size: number }) => (
-  <svg className="pakis" width={size} height={Math.round((size * pakis.box[3]!) / pakis.box[2]!)} viewBox={pakis.box.join(" ")} aria-hidden="true"><Shapes of={pakis[is]} color={(c) => `light-dark(${pakis.colors[c]!.join(",")})`} /></svg>
-);
+/** The mascot, if the brand has one. It only decorates: the words next to it always say the same thing. Without one, the logo greets and three dots work. */
+export function Mascot({ is, size }: { is: MascotState; size: number }) {
+  const m = art.mascot, picture = brand.mascot?.[is];
+  if (picture) return <img className="mascot" src={picture} width={size} alt="" />;
+  if (m) return <svg className="mascot" width={size} height={Math.round((size * m.box[3]!) / m.box[2]!)} viewBox={m.box.join(" ")} aria-hidden="true"><Shapes of={m[is]} color={(c) => `light-dark(${m.colors[c]!.join(",")})`} /></svg>;
+  if (is === "working") return <svg className="mascot" width={36} height={15} viewBox={busy.box.join(" ")} aria-hidden="true"><Shapes of={busy.shapes} color={() => "var(--accent)"} /></svg>;
+  return is === "asking" || (is === "offline" && size < 80) ? null : <Mark size={Math.round(size * 0.66)} />;
+}
 
 const hash = (s: string) => [...s].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7);
 
 /** The tile pattern, different for each project and always the same for the same one. */
 export function Tile({ seed, scale = 40, className }: { seed: string; scale?: number; className?: string }) {
-  const h = seed === "paimon" ? 0 : hash(seed), [a, b, c] = tiles.colors[h % 4]!, id = `tile-${seed.replace(/\W/g, "")}-${scale}`;
+  const h = hash(seed), own = seed === "main" ? brand.cover ?? { colors: 0, pattern: 0 } : { colors: h % 4, pattern: (h >>> 4) % 4 }, [a, b, c] = tileColors()[own.colors % 4]!, id = `tile-${seed.replace(/\W/g, "")}-${scale}`;
   return (
     <svg className={className} aria-hidden="true" width="100%" height="100%">
-      <pattern id={id} width={scale} height={scale} patternUnits="userSpaceOnUse"><g transform={`scale(${scale / 40})`}><rect width="40" height="40" fill={a} /><Shapes of={tiles.patterns[(h >>> 4) % 4]!} color={(r) => (r === "b" ? b! : c!)} /></g></pattern>
+      <pattern id={id} width={scale} height={scale} patternUnits="userSpaceOnUse"><g transform={`scale(${scale / 40})`}><rect width="40" height="40" fill={a} /><Shapes of={tiles.patterns[own.pattern % 4]!} color={(r) => (r === "b" ? b! : c!)} /></g></pattern>
       <rect width="100%" height="100%" fill={`url(#${id})`} />
     </svg>
   );
@@ -41,7 +49,7 @@ export function Tile({ seed, scale = 40, className }: { seed: string; scale?: nu
 /** The picture for an artifact without a preview: its project's tile, and a sketch of its kind. `kind` is the word on the card. */
 export const Sketch = ({ seed, kind }: { seed: string; kind: string }) => (
   <svg viewBox="0 0 96 72" preserveAspectRatio="xMidYMid slice" width="100%" height="100%" aria-hidden="true"><rect width="96" height="72" fill="#fff" /><svg width="24" height="72"><Tile seed={seed} scale={24} /></svg>
-    <Shapes of={pictures[/^Tabel/.test(kind) ? "table" : /^(Tulisan|PDF)/.test(kind) ? "text" : /^(Gambar|Video)/.test(kind) ? "picture" : "page"]} color={(c) => c} /></svg>
+    <Shapes of={pictures[/^Tabel/.test(kind) ? "table" : /^(Tulisan|PDF)/.test(kind) ? "text" : /^(Gambar|Video)/.test(kind) ? "picture" : "page"]} color={(c) => (c === "soft" ? light("hairline") : c === "lead" ? light("accent") : c === "loud" ? light("roof") : tileColors()[2]![0]!)} /></svg>
 );
 
 /** An input that has just appeared is ready to type in. */
@@ -107,7 +115,7 @@ const part = (id: string) => encodeURIComponent(id).replace(/--/g, "%2D%2D");
 export const go = (to: string, artifact?: string) => { location.hash = part(to) + (artifact ? `--${part(artifact)}` : ""); };
 export const route = (hash: string) => { const read = (x?: string) => { try { return decodeURIComponent(x ?? ""); } catch { return ""; } }; const [a, b] = hash.replace(/^#/, "").split("--"); return { at: read(a), openId: b ? read(b) : undefined }; };
 
-const PLACE = "paimon-place";
+const PLACE = "ximora-place";
 /** The hash in the address is lost when passing the Access login, so the last place is stored first. */
 export const keepPlace = () => { try { sessionStorage.setItem(PLACE, location.hash); } catch { /* that's fine */ } };
 export const backToPlace = () => { try { const was = sessionStorage.getItem(PLACE); sessionStorage.removeItem(PLACE); if (was && !location.hash) location.replace(was); } catch { /* that's fine */ } };

@@ -1,38 +1,64 @@
-# P.A.I.M.O.N.
+# Ximora
 
-Personal Assistant with Intelligent Memory and Orchestrated Networks
+A front end you host yourself for [Nouride](https://github.com/nouverse/nouride): chats, projects and artifacts, in a native Android app and a lightweight web client. Nouride itself is not modified.
 
-A personal front end for a self-hosted [Nouride](https://github.com/nouverse/nouride): chats, projects and artifacts, in a native Android app and a lightweight web client. Nouride itself is not modified.
+You choose what your copy is called. The name, logo, mascot and colors are settings: see [Your own name and logo](#your-own-name-and-logo).
 
-Everything here has only been tested against a fake server. Nothing is connected to a VPS yet.
+Everything here has only been tested against a fake server. Nothing has been connected to a real Nouride yet.
 
 ## What's inside
 
 - `android/`: the Android app. `core/` is plain Kotlin (sign-in, event stream, event reducer, projects and the fake server), `app/` holds the Jetpack Compose screens.
 - `web/`: the web client, built with Preact into static files.
-- `vps/`: file server and tunnel settings for the web client, without secrets.
-- `shared/`: what both clients use. `colors.json` is the palette, `draw.mjs` holds every drawing (the mark, the tiles, the artifact pictures and Pakis) and writes `art/shapes.json` for both clients, `cases/` holds sample Nouride events with their expected results, and `frame/frame.html` is the only page that hosts artifacts inside the app.
+- `brands/`: one folder per copy of the app. `ximora/` is the default.
+- `vps/`: example settings for the file server and the tunnel, without secrets.
+- `shared/`: what both clients use. `colors.json` is the default palette, `draw.mjs` holds every drawing, `cases/` holds sample Nouride events with their expected results, and `frame/frame.html` is the only page that hosts artifacts inside the app.
 
-The interface is in Indonesian. The app is always written as PAIMON, and Nouride's main agent is shown as "agent utama", so the two don't get mixed up.
+The interface is in Indonesian. Nouride's main agent is always shown as "agent utama", never by its own name, so the app and the agent don't get mixed up.
+
+## Your own name and logo
+
+Make a folder in `brands/` with one file, `files/brand.json`. A name and an Android application id are enough:
+
+```json
+{
+  "name": "Rumah",
+  "android": { "applicationId": "com.example.rumah" }
+}
+```
+
+Without a logo, the app shows the first letter of the name. [brands/README.md](brands/README.md) lists everything else: logo, mascot, colors, tiles and the launcher icon.
+
+**Web:** put the contents of your `files/` folder next to `index.html` on the server, over the default ones. That is all: the page reads them each time it opens, so nothing is built again.
+
+**Android:** the name under the icon, the icon and the application id are fixed when the app is built, so you build your own:
+
+```bash
+cd android && ./gradlew :app:assembleRumahDebug   # the folder name, with a capital letter
+```
+
+The name shown inside the app follows the web client's `brand.json` once the server has answered.
+
+`node shared/check.mjs` tells you when a file is missing, or when text in your colors would be hard to read.
+
+`brands/paimon/` is a real second copy, and a good example to start from. PAIMON stands for Personal Assistant with Intelligent Memory and Orchestrated Networks. Please use your own name and drawings for yours.
 
 ## Installing the app on a phone
 
-Open the **Actions** tab, pick the latest green **Android** run, and download `paimon-….apk` under Artifacts. Android will ask for permission to install apps from the browser.
+Open the **Actions** tab, pick the latest green **Android** run, and download the APK under Artifacts: one for each brand. Android will ask for permission to install apps from the browser. Two brands can be installed side by side, because their application ids differ.
 
-Without a fixed key, every build is signed with a new debug key, so the old version has to be uninstalled first. To allow updates in place, set the repository secrets `PAIMON_KEYSTORE_B64`, `PAIMON_KEYSTORE_PASSWORD` and `PAIMON_KEY_ALIAS`. Keys and tokens never go into the repository.
-
-The earlier trial app, "Serambi Coba", has a different application id, so it stays installed next to PAIMON. Remove it by hand when you no longer need it.
+Without a fixed key, every build is signed with a new debug key, so the old version has to be uninstalled first. To allow updates in place, set the repository secrets `APP_KEYSTORE_B64`, `APP_KEYSTORE_PASSWORD` and `APP_KEY_ALIAS`. Keys and tokens never go into the repository.
 
 ## Development
 
 ```bash
-cd android && ./gradlew :core:test :app:assembleDebug   # needs JDK 21 and the Android SDK
+cd android && ./gradlew :core:test :app:assembleXimoraDebug   # needs JDK 21 and the Android SDK
 cd web && npm ci && npm test && npm run build:nouride
-node shared/check.mjs                                   # web and app use the same colors and drawings
+node shared/check.mjs                                         # same colors and drawings everywhere, and every brand complete
 ```
 
-The emulator tests (`ScreensTest.kt`) run when a commit message contains `[screens]`, or from the **Run workflow** button. Private repositories have a monthly quota of Actions minutes, so they don't run on every commit.
+The emulator tests (`ScreensTest.kt`) run when a commit message contains `[screens]`, or from the **Run workflow** button, because they take the longest.
 
 ## Third-party licenses
 
-Plus Jakarta Sans (OFL, see `android/licenses/`), Lucide icons (ISC), Preact and marked (MIT), DOMPurify (MPL-2.0/Apache-2.0), OkHttp, Kotlin and AndroidX (Apache-2.0). No Nouride code is copied here. The mark, the tiles and Pakis, the mascot, are original drawings and show no game character.
+Plus Jakarta Sans (OFL, see `android/licenses/`), Lucide icons (ISC), Preact and marked (MIT), DOMPurify (MPL-2.0/Apache-2.0), OkHttp, Kotlin and AndroidX (Apache-2.0). No Nouride code is copied here, and this project is not made or endorsed by the makers of Nouride. The marks, the tiles and Pakis, the mascot in `brands/paimon/`, are original drawings and show no game character.

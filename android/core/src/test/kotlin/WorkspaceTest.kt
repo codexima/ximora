@@ -1,4 +1,4 @@
-import id.paimon.core.*
+import ximora.core.*
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.first
 import kotlin.test.*
@@ -22,6 +22,9 @@ class WorkspaceTest {
         r.loadArtifacts(); val a = r.contents.value.artifact; assertEquals(setOf("Menu warung", "Harga", "Kosakata minggu 1"), a.map { it.title }.toSet()); assertEquals(setOf("Halaman", "Tabel", "Tulisan"), a.map { it.kind }.toSet())
         assertTrue(n.text(a.first { it.kind == "Tulisan" }.page).text.startsWith("# Kosakata"))
         r.loadArtifacts("korea"); assertEquals(3, r.contents.value.artifact.size)
+    }
+    @Test fun `the app takes its name from the server, and keeps its own when there is none`() {
+        for ((file, name) in listOf("""{"name":" Rumah "}""" to "Rumah", """{"name":""}""" to null, "not json" to null, null to null)) FakeServer(2, brandFile = file).use { assertEquals(name, nouride(it).brandName()) }
     }
     @Test fun `searching and deleting chats`() = runCase { _, _, r -> val h = r.search("swap"); assertEquals("Beda RAM dan swap", h.single().title); r.discard(h.single().id); r.refresh(); assertTrue(r.contents.value.chatsIn(null).isEmpty()) }
 

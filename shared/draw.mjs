@@ -1,6 +1,7 @@
-// Every PAIMON drawing, in one place: the mark, the project tiles, the small artifact pictures, and Pakis, the mascot.
-// Run `node shared/draw.mjs` after a change. It writes shared/art/shapes.json, which the web client and the app both draw
-// from, plus the launcher icon and the browser tab icon. shared/check.mjs fails when those files are out of date.
+// Every drawing, in one place. What all copies of the app share: the project tiles and the small artifact pictures. What
+// belongs to one brand: its mark and its mascot. Run `node shared/draw.mjs` after a change. It writes shared/art/shapes.json,
+// which the web client and the app both draw from, and the drawn files under brands/. shared/check.mjs fails when they are
+// out of date. A brand of your own doesn't need this file: brands/README.md shows how to use plain image files.
 import { writeFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 
@@ -52,8 +53,16 @@ const ring = (c, x, y, r, w, more) => { const { d } = oval(c, x, y, r); return {
 const box = (c, x, y, w, h, r) => fill(c, `M${x + r} ${y}h${w - 2 * r}a${r} ${r} 0 0 1 ${r} ${r}v${h - 2 * r}a${r} ${r} 0 0 1-${r} ${r}h${2 * r - w}a${r} ${r} 0 0 1-${r}-${r}v${2 * r - h}a${r} ${r} 0 0 1 ${r}-${r}z`);
 const dots = (c, r, at) => at.map(([x, y]) => oval(c, x, y, r));
 
-/* The mark, Pusaran: one line that becomes a P. The dot in the middle is you, the growing spiral is memory, the row at the foot is the agents. */
-const mark = (small) => [line("main", "M64 47a6.5 6.5 0 0 0-13 0a13 13 0 0 0 26 0a19.5 19.5 0 0 0-39 0V76.5", small ? 7.4 : 6.8), oval("you", 64, 47, small ? 6 : 5.4), ...dots("agents", 4.9, [[54, 75.4], [69.6, 75.4]])];
+/* The mark of the ximora brand, Silang: two lines that cross in an X. Where they meet is you, and the dots are the agents. */
+const silang = (small) => {
+  // Each curve runs from a corner to the middle. It stops short of the dot, so the mark also works in one color.
+  const cut = ([a, b, c, d], t) => { const mix = (p, q) => p.map((v, i) => v + (q[i] - v) * t), ab = mix(a, b), bc = mix(b, c), cd = mix(c, d), abc = mix(ab, bc), bcd = mix(bc, cd); return [a, ab, abc, mix(abc, bcd)]; };
+  const arm = cut([[30, 30], [43, 30], [44, 43], [54, 54]], small ? 0.68 : 0.7);
+  return [...[[1, 1], [-1, 1], [1, -1], [-1, -1]].map(([sx, sy]) => { const [m, ...c] = arm.map(([x, y]) => [54 + (x - 54) * sx, 54 + (y - 54) * sy]); return line("main", `M${m.join(" ")}C${c.flat().join(" ")}`, small ? 8 : 7.2); }), oval("you", 54, 54, small ? 7.2 : 6.6), ...dots("agents", 5, [[54, 31.5], [54, 76.5]])];
+};
+
+/* The mark of the paimon brand, Pusaran: one line that becomes a P. The dot in the middle is you, the growing spiral is memory, the row at the foot is the agents. */
+const pusaran = (small) => [line("main", "M64 47a6.5 6.5 0 0 0-13 0a13 13 0 0 0 26 0a19.5 19.5 0 0 0-39 0V76.5", small ? 7.4 : 6.8), oval("you", 64, 47, small ? 6 : 5.4), ...dots("agents", 4.9, [[54, 75.4], [69.6, 75.4]])];
 
 /* Tiles repeat every 40 units. a: ground, b: shape, c: dots. */
 const CORNERS = [[0, 0], [40, 0], [0, 40], [40, 40]];
@@ -66,15 +75,15 @@ const patterns = [
 const tileColors = [["#b9def5", "#0a6591", "#c41e4a"], ["#c41e4a", "#ffd6dc", "#ffffff"], ["#0d3b5c", "#7fcdf5", "#ffd6dc"], ["#0a6591", "#b9def5", "#ffffff"]];
 
 /* The picture on an artifact without a preview, by kind. 96 x 72; the project's tile fills the first 24. */
-const GREY = "#cfdfe9", BLUE = "#0a6591", NAVY = "#0d3b5c", RED = "#c41e4a";
+const SOFT = "soft", LEAD = "lead", DARK = "dark", LOUD = "loud"; // Each client takes these from its brand's light colors.
 const pictures = {
-  page: [box(BLUE, 34, 12, 34, 7, 3), box(GREY, 34, 26, 52, 8, 3), box(GREY, 34, 38, 52, 8, 3), box(RED, 34, 51, 28, 11, 5.5)],
-  text: [box(NAVY, 34, 12, 40, 8, 3), ...[[27, 52], [36, 46], [45, 52], [54, 30]].map(([y, w]) => box(GREY, 34, y, w, 5, 2.5))],
-  table: [box(BLUE, 34, 12, 52, 11, 3), ...[28, 40, 52].flatMap((y, i) => [box(GREY, 34, y, 30, 7, 2.5), box(i === 1 ? RED : GREY, 69, y, 17, 7, 2.5)])],
-  picture: [oval(RED, 76, 23, 7), fill(BLUE, "M24 72V56L44 32L62 54L70 45L96 72z"), fill(NAVY, "M24 72V66L44 50L66 72z")],
+  page: [box(LEAD, 34, 12, 34, 7, 3), box(SOFT, 34, 26, 52, 8, 3), box(SOFT, 34, 38, 52, 8, 3), box(LOUD, 34, 51, 28, 11, 5.5)],
+  text: [box(DARK, 34, 12, 40, 8, 3), ...[[27, 52], [36, 46], [45, 52], [54, 30]].map(([y, w]) => box(SOFT, 34, y, w, 5, 2.5))],
+  table: [box(LEAD, 34, 12, 52, 11, 3), ...[28, 40, 52].flatMap((y, i) => [box(SOFT, 34, y, 30, 7, 2.5), box(i === 1 ? LOUD : SOFT, 69, y, 17, 7, 2.5)])],
+  picture: [oval(LOUD, 76, 23, 7), fill(LEAD, "M24 72V56L44 32L62 54L70 45L96 72z"), fill(DARK, "M24 72V66L44 50L66 72z")],
 };
 
-/* Pakis, a fern shoot in the shape of the mark. The two agents change with the state, so it can be read without color. */
+/* Pakis, the mascot of the paimon brand: a fern shoot in the shape of its mark. The two agents change with the state, so it can be read without color. */
 const pakis = (state) => {
   const face = 5.2, eye = (x, side) => {
     const y = 50, r = face, thin = r * 0.62;
@@ -94,15 +103,22 @@ const pakis = (state) => {
   return [...inside(spin({ offline: 5, empty: 7 }[state] ?? 0, 36, 108), plant), ...agents, ...extra];
 };
 
-const shapes = {
-  mark: { box: [19, 19, 70, 70], shapes: mark(false), small: mark(true) },
-  tiles: { colors: tileColors, patterns },
-  pictures,
-  pakis: {
-    box: [2, 0, 124, 114],
-    // Light, dark.
-    colors: { body: [NAVY, "#7fcdf5"], leaf: [BLUE, "#3f9fd0"], you: [RED, "#d62a56"], white: ["#ffffff", "#ffffff"], pupil: ["#0b2233", "#06293c"], lid: ["#ffffff", "#06293c"] },
-    ...Object.fromEntries(["hello", "working", "asking", "offline", "empty"].map((s) => [s, pakis(s)])),
+/* Three dots that jump in turn, for a brand without a mascot. */
+const busy = [0, 1, 2].map((i) => oval("leaf", 10 + i * 18, 20, 6, 6, { hop: i }));
+const shapes = { tiles: { colors: tileColors, patterns }, pictures, busy: { box: [0, 6, 56, 24], shapes: busy } };
+
+const NAVY = "#0d3b5c", BLUE = "#0a6591", RED = "#c41e4a", MARK_BOX = [19, 19, 70, 70];
+/** The brands drawn here. Every other file in a brand's folder is written by hand. */
+const brands = {
+  ximora: { mark: silang },
+  paimon: {
+    mark: pusaran,
+    mascot: {
+      box: [2, 0, 124, 114],
+      // Light, dark.
+      colors: { body: [NAVY, "#7fcdf5"], leaf: [BLUE, "#3f9fd0"], you: [RED, "#d62a56"], white: ["#ffffff", "#ffffff"], pupil: ["#0b2233", "#06293c"], lid: ["#ffffff", "#06293c"] },
+      ...Object.fromEntries(["hello", "working", "asking", "offline", "empty"].map((s) => [s, pakis(s)])),
+    },
   },
 };
 
@@ -112,13 +128,19 @@ const xml = (list, colors) => `<?xml version="1.0" encoding="utf-8"?>
 ${list.map((s) => `    <path ${s.w ? `android:strokeColor="${colors[s.c]}" android:strokeWidth="${s.w}" android:strokeLineCap="round" android:strokeLineJoin="round"` : `android:fillColor="${colors[s.c]}"`} android:pathData="${s.d}" />`).join("\n")}
 </vector>
 `;
-const css = (role, s) => `class="${role}" d="${s.d}"`, tab = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="19 19 70 70"><style>.main{stroke:${NAVY}}.you{fill:${RED}}.agents{fill:${BLUE}}@media(prefers-color-scheme:dark){.main{stroke:#e4f1f8}.you{fill:#ff8fa3}.agents{fill:#7fcdf5}}</style>${mark(true).map((s) => `<path ${css(s.c, s)}${s.w ? ` fill="none" stroke-width="${s.w}" stroke-linecap="round"` : ""}/>`).join("")}</svg>\n`;
-const res = "../android/app/src/main/res/drawable/";
+const tab = (list) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${MARK_BOX.join(" ")}"><style>.main{stroke:${NAVY}}.you{fill:${RED}}.agents{fill:${BLUE}}@media(prefers-color-scheme:dark){.main{stroke:#e4f1f8}.you{fill:#ff8fa3}.agents{fill:#7fcdf5}}</style>${list.map((s) => `<path class="${s.c}" d="${s.d}"${s.w ? ` fill="none" stroke-width="${s.w}" stroke-linecap="round"` : ""}/>`).join("")}</svg>\n`;
+const json = (v) => JSON.stringify(v).replace(/\{"c"/g, '\n{"c"') + "\n";
 /** Every file that comes from this one, by its place next to it. */
 export const files = {
-  "art/shapes.json": JSON.stringify(shapes).replace(/\{"c"/g, '\n{"c"') + "\n",
-  [`${res}app_icon_foreground.xml`]: xml(mark(false), { main: NAVY, you: RED, agents: BLUE }),
-  [`${res}app_icon_one_color.xml`]: xml(mark(false), { main: "#000000", you: "#000000", agents: "#000000" }),
-  "../web/public/favicon.svg": tab,
+  "art/shapes.json": json(shapes),
+  ...Object.fromEntries(Object.entries(brands).flatMap(([id, { mark, mascot }]) => {
+    const at = `../brands/${id}`;
+    return [
+      [`${at}/files/art.json`, json({ mark: { box: MARK_BOX, shapes: mark(false), small: mark(true) }, ...(mascot ? { mascot } : {}) })],
+      [`${at}/files/icon.svg`, tab(mark(true))],
+      [`${at}/android/drawable/app_icon_foreground.xml`, xml(mark(false), { main: NAVY, you: RED, agents: BLUE })],
+      [`${at}/android/drawable/app_icon_one_color.xml`, xml(mark(false), { main: "#000000", you: "#000000", agents: "#000000" })],
+    ];
+  })),
 };
 if (import.meta.url === pathToFileURL(process.argv[1]).href) for (const [name, text] of Object.entries(files)) writeFileSync(new URL(name, import.meta.url), text);
