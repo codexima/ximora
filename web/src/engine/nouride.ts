@@ -8,13 +8,14 @@
 import { EFFORTS, effortName, modelName, type Artifact, type Chat, type Engine, type Option, type Project, type RemoteArtifacts, type State, type Turn } from "./types";
 import { Live, approvalOf, artifactId, cardsOf, turnOf } from "./reduce";
 import { follow as followStream } from "./stream";
+import { tell, type Said } from "../words";
 import type { Row, WireAgent, WireApproval, WireChoices, WireCollection, WireSession, WireTranscript } from "./wire";
 
 const PINS = "ximora-pins";
 const at = encodeURIComponent;
 /** The limit for one upload through Cloudflare on the Free and Pro plans. */
 const SEND_MAX = 100 * 1024 * 1024;
-class Refused extends Error { constructor(message: string, readonly status: number) { super(message); } }
+class Refused extends Error { constructor(readonly said: Said, readonly status: number) { super(typeof said === "string" ? said : said[0]); } }
 /** The gate already shows its own screen, so there is nothing more to announce. */
 class Shut extends Refused {}
 
@@ -40,19 +41,20 @@ export function nourideEngine(base = "/api/control"): Engine {
   const shut = (phase: "gate" | "login") => { stream?.close(); stream = undefined; set({ phase, offline: false }); };
   async function call<T>(path: string, init?: { method?: string; json?: unknown; form?: FormData }): Promise<T> {
     let res: Response;
-    if (init?.form) { let sum = 0; init.form.forEach((v) => { if (v instanceof File) sum += v.size; }); if (sum > SEND_MAX) throw new Refused("File-nya kebesaran. Sekali kirim paling banyak 100 MB.", 413); }
+    if (init?.form) { let sum = 0; init.form.forEach((v) => { if (v instanceof File) sum += v.size; }); if (sum > SEND_MAX) throw new Refused(tell("The files are too large. At most 100 MB at a time."), 413); }
     try {
       res = await fetch(base + path, {
         method: init?.method ?? (init?.json !== undefined || init?.form ? "POST" : "GET"), credentials: "same-origin", redirect: "manual",
         headers: { "x-requested-with": "XMLHttpRequest", ...(init?.json !== undefined ? { "content-type": "application/json" } : {}) }, body: init?.form ?? (init?.json !== undefined ? JSON.stringify(init.json) : undefined),
       });
-    } catch { throw new Refused("Nouride nggak bisa dihubungi. Cek sambungan ke VPS.", 0); }
-    if (res.type === "opaqueredirect" || res.status === 401) { const door = await doorOf(res); shut(door); throw new Shut(door === "gate" ? "Login Access-nya habis." : "Login Nouride-nya habis.", 401); }
+    } catch { throw new Refused(tell("Nouride can't be reached. Check the connection to the VPS."), 0); }
+    if (res.type === "opaqueredirect" || res.status === 401) { const door = await doorOf(res); shut(door); throw new Shut(door === "gate" ? tell("The Access sign-in has expired.") : tell("The Nouride sign-in has expired."), 401); }
     const body = (await res.json().catch(() => null)) as (T & { plain?: string; error?: string }) | null;
-    if (!res.ok || body === null) throw new Refused(body?.plain ?? body?.error ?? `Nouride menjawab ${res.status}.`, res.status);
+    if (!res.ok || body === null) throw new Refused(body?.plain ?? body?.error ?? tell("Nouride answered {code}.", { code: res.status }), res.status);
     return body;
   }
-  const notice = (e: unknown) => { if (!(e instanceof Shut)) set({ notice: e instanceof Error ? e.message : String(e) }); };
+  const reason = (e: unknown): Said => (e instanceof Refused ? e.said : e instanceof Error ? e.message : Array.isArray(e) ? (e as unknown as Said) : String(e));
+  const notice = (e: unknown) => { if (!(e instanceof Shut)) set({ notice: reason(e) }); };
   /** Runs it, and says so when it fails. Nothing fails silently. */
   const attempt = async <T,>(work: () => Promise<T>): Promise<T | null> => { try { return await work(); } catch (e) { notice(e); return null; } };
 
@@ -60,7 +62,7 @@ export function nourideEngine(base = "/api/control"): Engine {
   const keyOf = (r: { agentId: string; gatewayId: string; chatId: string }) => `${r.agentId}|${r.gatewayId}|${r.chatId}`;
   const chatOf = (s: WireSession): Chat => {
     const was = state.chats.find((c) => c.id === s.id);
-    return { id: s.id, projectId: s.agentId === mainId ? null : s.agentId, title: s.title || "Obrolan baru", updatedAt: s.updatedAt, pinned: pinned.has(s.id), busy: !!s.running, waiting: s.running ? was?.waiting : false, model: was?.model ?? "", effort: was?.effort ?? "", loaded: was?.loaded ?? false, turns: was?.turns ?? [], readOnly: was?.readOnly };
+    return { id: s.id, projectId: s.agentId === mainId ? null : s.agentId, title: s.title || "", updatedAt: s.updatedAt, pinned: pinned.has(s.id), busy: !!s.running, waiting: s.running ? was?.waiting : false, model: was?.model ?? "", effort: was?.effort ?? "", loaded: was?.loaded ?? false, turns: was?.turns ?? [], readOnly: was?.readOnly };
   };
   async function loadSessions() {
     const { sessions } = await call<{ sessions: WireSession[] }>("/sessions?limit=200");
@@ -115,7 +117,7 @@ export function nourideEngine(base = "/api/control"): Engine {
       const mine = followStream(`${base}/events/stream?frames=1&tail=1`, {
         row(row) { try { onRow(row); } catch (e) { console.error("unreadable row", row.kind, e); } },
         pulse(d) { const c = state.chats.find((x) => x.turns.some((t) => t.id === d.turnId)); if (c) editTurn(c.id, d.turnId, (t) => (t.status === "running" ? { ...t, now: d.line ?? d.text } : t)); },
-        up(major) { clearTimeout(late); late = undefined; if (state.offline) set({ offline: false }); if (major !== "1") notice("Nouride-nya pakai versi aliran yang belum dikenal app ini. Sebagian tampilan bisa salah."); ready(); },
+        up(major) { clearTimeout(late); late = undefined; if (state.offline) set({ offline: false }); if (major !== "1") notice(tell("This Nouride uses a stream version that the app doesn't know yet. Some of the screen may be wrong.")); ready(); },
         // A brief drop isn't worth announcing.
         down() { late ??= setTimeout(() => { if (stream === mine) set({ offline: true }); }, 1500); },
         lost: () => void attempt(refresh),
@@ -231,11 +233,10 @@ export function nourideEngine(base = "/api/control"): Engine {
     set({ artifacts: [...state.artifacts, { id, projectId: agent === mainId ? null : agent, chatId: null, name: label.replace(/[-_]/g, " "), kind: "", versions: [], remote: { agent, path, pages: [{ path, kind: "html" }] } }] });
     void loadArtifact(agent, path);
   }
-  const KIND: Record<string, string> = { html: "Halaman", markdown: "Tulisan", table: "Tabel", pdf: "PDF", picture: "Gambar", video: "Video", audio: "Suara" };
   async function loadArtifact(agent: string, path: string) {
     try {
       const a = await remote.about(agent, path), id = artifactId(agent, path);
-      set({ artifacts: state.artifacts.map((x): Artifact => (x.id === id ? { ...x, name: a.title ?? x.name, kind: a.pages.length > 1 ? `${KIND[a.kind] ?? a.kind}, ${a.pages.length} halaman` : KIND[a.kind] ?? a.kind, remote: { agent, path: a.pages[0]?.path ?? path, pages: a.pages, sha: a.sha256, picture: a.picture ? `${base}/artifacts/picture?${q(agent, a.pages[0]?.path ?? path)}&v=${a.picture}` : undefined } } : x)) });
+      set({ artifacts: state.artifacts.map((x): Artifact => (x.id === id ? { ...x, name: a.title ?? x.name, kind: a.kind, remote: { agent, path: a.pages[0]?.path ?? path, pages: a.pages, sha: a.sha256, picture: a.picture ? `${base}/artifacts/picture?${q(agent, a.pages[0]?.path ?? path)}&v=${a.picture}` : undefined } } : x)) });
     } catch (e) { if (e instanceof Refused && e.status === 404) set({ artifacts: state.artifacts.filter((x) => x.id !== artifactId(agent, path)) }); }
   }
   /** Nouride lists artifacts through a chat, so one chat per agent is enough. */
@@ -342,7 +343,7 @@ export function nourideEngine(base = "/api/control"): Engine {
     answer(id, approvalId, decision) {
       const mark = (answer?: typeof decision) => { const a = approvals.get(approvalId); if (a) approvals.set(approvalId, { ...a, answer }); editChat(id, (c) => ({ ...c, waiting: !answer, turns: c.turns.map((t) => (t.approval?.id === approvalId ? { ...t, approval: { ...t.approval, answer } } : t)) })); };
       mark(decision);
-      void attempt(async () => { try { await call(`/approvals/${at(approvalId)}/${decision}`, { method: "POST" }); } catch (e) { if (e instanceof Refused && e.status === 409) throw new Refused("Izin itu sudah dijawab atau kedaluwarsa.", 409); mark(undefined); throw e; } });
+      void attempt(async () => { try { await call(`/approvals/${at(approvalId)}/${decision}`, { method: "POST" }); } catch (e) { if (e instanceof Refused && e.status === 409) throw new Refused(tell("That approval was already answered, or it expired."), 409); mark(undefined); throw e; } });
     },
     choose(id, choice) {
       const t = state.chats.find((c) => c.id === id)?.turns.at(-1);
@@ -368,7 +369,7 @@ export function nourideEngine(base = "/api/control"): Engine {
         // Automatic approval is always off: any command from a new project still asks first.
         const made = await call<{ id: string }>("/setup/agent", { json: { id, display_name: name, headline: about.slice(0, 150), system_prompt: instructions, model, ...(provider ? { provider } : {}), allow_exec: exec, auto_on: false } });
         await loadAgents();
-        await collectionOf(made.id, true).catch((e) => notice(`Proyeknya jadi, tapi tempat filenya belum: ${(e as Error).message}`));
+        await collectionOf(made.id, true).catch((e) => notice(tell("The project is ready, but its place for files isn't yet: {reason}", { reason: reason(e) })));
         return made.id;
       });
     },
@@ -387,7 +388,7 @@ export function nourideEngine(base = "/api/control"): Engine {
       const form = new FormData();
       real.forEach((f) => form.append("files", f));
       const col = await collectionOf(id, true);
-      if (!col) throw new Error("Tempat file proyeknya belum bisa dibuat.");
+      if (!col) throw new Refused(tell("The place for the project's files couldn't be made."), 0);
       await call(`/knowledge/${at(col)}/documents`, { form });
       await loadFiles(id);
     }),
@@ -405,7 +406,7 @@ export function nourideEngine(base = "/api/control"): Engine {
 
   /** A new chat: its local gateway is only known from its first row or from the list, so it is read from the list. */
   async function adopt(n: { id: string; agentId: string; chatId: string; projectId: string | null; model: string; effort: string; turn: Turn; title: string }) {
-    set({ chats: [{ id: n.id, projectId: n.projectId, title: n.title.slice(0, 60) || "Obrolan baru", updatedAt: Date.now(), pinned: false, busy: true, loaded: true, model: n.model, effort: n.effort, turns: [n.turn] }, ...state.chats.filter((c) => c.id !== n.id)] });
+    set({ chats: [{ id: n.id, projectId: n.projectId, title: n.title.slice(0, 60), updatedAt: Date.now(), pinned: false, busy: true, loaded: true, model: n.model, effort: n.effort, turns: [n.turn] }, ...state.chats.filter((c) => c.id !== n.id)] });
     const { turn } = await call<{ turn: { id: string; status: string } | null }>(`/sessions/${at(n.id)}/live`);
     const { sessions } = await call<{ sessions: WireSession[] }>(`/sessions?limit=20&agent=${at(n.agentId)}`);
     const s = sessions.find((x) => x.id === n.id);

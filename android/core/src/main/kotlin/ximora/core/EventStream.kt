@@ -77,8 +77,8 @@ class EventStream(private val nouride: Nouride, private val pause: suspend (atte
                         p.name == "thinking" -> contents(d).let { trySendBlocking(StreamEvent.Busy(it.str("turnId").orEmpty(), it.str("text").orEmpty())) }
                     }
                 }
-                "selesai"
-            } catch (e: CancellationException) { throw e } catch (e: TokenRejected) { throw e } catch (e: IOException) { e.message ?: e.javaClass.simpleName } catch (e: IllegalArgumentException) { "Jawaban Nouride tidak terbaca." }
+                "finished"
+            } catch (e: CancellationException) { throw e } catch (e: TokenRejected) { throw e } catch (e: IOException) { e.message ?: e.javaClass.simpleName } catch (e: IllegalArgumentException) { "Nouride's answer can't be read." }
             send(StreamEvent.Disconnected(cause))
             pause(attemptNumber++)
         }
@@ -106,9 +106,9 @@ class EventStream(private val nouride: Nouride, private val pause: suspend (atte
         }
         // The read waits on the socket: when the collector stops, the socket is closed from here.
         val watchdog = launch(start = CoroutineStart.UNDISPATCHED) { try { awaitCancellation() } finally { r.close() } }
-        try { if (!r.isSuccessful) throw NourideRejected(r.code, "Nouride menjawab ${r.code}."); runInterruptible { readSse(r.body!!.source(), onChunk) } }
+        try { if (!r.isSuccessful) throw NourideRejected(r.code, said("Nouride answered {code}.", "code" to r.code)); runInterruptible { readSse(r.body!!.source(), onChunk) } }
         // Okio says this when `watchdog` closes the socket between two reads.
-        catch (e: IllegalStateException) { ensureActive(); throw IOException("Alirannya tertutup.", e) }
+        catch (e: IllegalStateException) { ensureActive(); throw IOException("The stream closed.", e) }
         finally { watchdog.cancel() }
     }
 }

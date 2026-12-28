@@ -160,7 +160,7 @@ fun TilePattern(seed: String, modifier: Modifier = Modifier, tile: Dp = 40.dp) {
 /** The picture of an artifact: its project's tile, and a sketch of its kind. `kind` is the word on its row. Made for a 4 to 3 frame. */
 @Composable
 fun ArtifactSketch(seed: String, kind: String, modifier: Modifier = Modifier) {
-    val b = brand(); val picture = when { kind.startsWith("Tabel") -> "table"; kind.startsWith("Tulisan") || kind.startsWith("PDF") -> "text"; kind.startsWith("Gambar") || kind.startsWith("Video") -> "picture"; else -> "page" }
+    val b = brand(); val picture = when (kind) { "table" -> "table"; "markdown", "pdf" -> "text"; "picture", "video" -> "picture"; else -> "page" }
     Canvas(modifier) { with(b) { drawPicture(seed, picture) } }
 }
 

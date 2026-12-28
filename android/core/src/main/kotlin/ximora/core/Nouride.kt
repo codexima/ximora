@@ -22,14 +22,13 @@ import okhttp3.Request
 import okhttp3.RequestBody
 import okhttp3.RequestBody.Companion.toRequestBody
 import okhttp3.Response
-import java.io.IOException
 import java.util.concurrent.TimeUnit
 
 class Upload(val name: String, val kind: String, val contents: ByteArray)
 enum class Decision(val wireName: String) { Once("allow-once"), Always("allow-always"), Deny("deny") }
 
-class TokenRejected : IOException("Token ditolak. Bikin yang baru di VPS, lalu sambungkan lagi.")
-class NourideRejected(val code: Int, message: String) : IOException(message)
+class TokenRejected : SaidException(said("The token was refused. Make a new one on the VPS, then connect again."))
+class NourideRejected(val code: Int, said: Said) : SaidException(said)
 
 /** HTTPS is required, except for this machine itself, where the fake server lives. */
 fun safeBaseUrl(text: String): HttpUrl? {
@@ -60,7 +59,7 @@ class Nouride(val baseUrl: HttpUrl, private val token: () -> String?) {
         val contents = buildJsonObject { put("token", token() ?: throw TokenRejected()) }.toString().toRequestBody(JSON)
         http.newCall(Request.Builder().url(endpoint("auth/device")).post(contents).build()).execute().use {
             if (it.code == 401) throw TokenRejected()
-            if (!it.isSuccessful) throw NourideRejected(it.code, "Nouride menjawab ${it.code} waktu masuk.")
+            if (!it.isSuccessful) throw NourideRejected(it.code, said("Nouride answered {code} while signing in.", "code" to it.code))
         }
         generation++
     }
@@ -77,7 +76,7 @@ class Nouride(val baseUrl: HttpUrl, private val token: () -> String?) {
     private suspend fun <T> json(method: DeserializationStrategy<T>, make: Request.Builder.() -> Unit): T = withContext(Dispatchers.IO) {
         callApi { Request.Builder().apply(make).build() }.use { r ->
             val text = r.body?.string().orEmpty()
-            if (!r.isSuccessful) throw NourideRejected(r.code, runCatching { json.decodeFromString(JsonObject.serializer(), text).let { it.str("plain") ?: it.str("error") } }.getOrNull() ?: "Nouride menjawab ${r.code}.")
+            if (!r.isSuccessful) throw NourideRejected(r.code, runCatching { json.decodeFromString(JsonObject.serializer(), text).let { it.str("plain") ?: it.str("error") } }.getOrNull()?.let { Said(it) } ?: said("Nouride answered {code}.", "code" to r.code))
             json.decodeFromString(method, text)
         }
     }
@@ -126,14 +125,14 @@ class Nouride(val baseUrl: HttpUrl, private val token: () -> String?) {
 
     private fun requestBody(contents: JsonObjectBuilder.() -> Unit) = buildJsonObject(contents).toString().toRequestBody(JSON)
     private fun uploadForm(files: List<Upload>): RequestBody {
-        if (files.sumOf { it.contents.size.toLong() } > UPLOAD_LIMIT) throw IOException("File-nya kebesaran. Sekali kirim paling banyak 100 MB.")
+        if (files.sumOf { it.contents.size.toLong() } > UPLOAD_LIMIT) throw SaidException(said("The files are too large. At most 100 MB at a time."))
         return MultipartBody.Builder().setType(MultipartBody.FORM).apply { files.forEach { addFormDataPart("files", it.name, it.contents.toRequestBody(it.kind.toMediaTypeOrNull())) } }.build()
     }
     /** The ticketed address of one artifact page. Rejected unless it is under `/artifact/` at the same address. */
     suspend fun openArtifact(h: ArtifactPage, channel: String): HttpUrl {
         val src = json(ArtifactUrl.serializer()) { url(endpoint("artifacts/view")).post(requestBody { put("agent", h.agent); put("path", h.path); put("channel", channel) }) }.src
         val u = baseUrl.resolve(src)
-        if (u == null || u.scheme != baseUrl.scheme || u.host != baseUrl.host || u.port != baseUrl.port || u.pathSegments.first() != "artifact") throw IOException("Alamat artifact-nya aneh, jadi tidak dibuka.")
+        if (u == null || u.scheme != baseUrl.scheme || u.host != baseUrl.host || u.port != baseUrl.port || u.pathSegments.first() != "artifact") throw SaidException(said("The artifact's address looks wrong, so it wasn't opened."))
         return u
     }
     companion object {

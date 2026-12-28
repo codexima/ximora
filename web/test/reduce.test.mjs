@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { approvalOf, artifactId, artifactOfPage, turnOf } from "../src/engine/reduce.ts";
+import { say, t, tell } from "../src/words.ts";
 
 test("artifact addresses", () => {
   assert.deepEqual(artifactOfPage("/artifacts/nova/artifacts/new%20menu/index.html"), { agent: "nova", path: "artifacts/new menu/index.html" });
@@ -17,4 +18,13 @@ test("approvals: commands, file changes, and those that cannot be allowed always
   assert.equal(approvalOf({ id: "1", tool: "exec", preview: { kind: "command", command: "rm x" } }).command, "rm x");
   assert.equal(approvalOf({ id: "1", tool: "edit", preview: { kind: "edit", path: "a", hunk: [{ sign: "-", text: "b" }, { sign: "+", text: "c" }] } }).command, "- b\n+ c");
   assert.equal(approvalOf({ id: "1", tool: "x", grantable: false }).grantable, false);
+});
+test("approval titles are kept as keys, so they change with the language", () => {
+  assert.deepEqual(approvalOf({ id: "1", tool: "edit", preview: { kind: "edit", path: "a" } }).title, ["Wants to change {path}", { path: "a" }]);
+  assert.equal(say(approvalOf({ id: "1", tool: "calendar" }).title), "Wants to use calendar");
+});
+test("words: singulars, names inside names, and text that has no translation", () => {
+  assert.equal(t("{n} steps", { n: 1 }), "1 step"); assert.equal(t("{n} steps", { n: 2 }), "2 steps");
+  assert.equal(say(tell("Failed: {reason}", { reason: tell("Nouride answered {code}.", { code: 500 }) })), "Failed: Nouride answered 500.");
+  assert.equal(say("Straight from Nouride {as is}"), "Straight from Nouride {as is}"); assert.equal(t("no such key"), "no such key");
 });

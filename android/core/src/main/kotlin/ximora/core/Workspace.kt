@@ -11,7 +11,7 @@ import java.text.Normalizer
 /** One project is one agent, plus one file collection that only that agent reads. */
 data class Project(val id: String, val name: String, val caption: String, val model: String)
 data class ProjectContents(val instructions: String, val notes: String, val files: List<WireDocument>)
-data class ArtifactCard(val page: ArtifactPage, val title: String, val kind: String)
+data class ArtifactCard(val page: ArtifactPage, val title: String, /** `html`, `markdown`, `table` and so on, as Nouride names it. */ val kind: String, val pages: Int = 1)
 data class WorkspaceState(val ready: Boolean = false, val main: String = "", val projects: List<Project> = emptyList(), val chats: List<WireSession> = emptyList(), val artifact: List<ArtifactCard> = emptyList()) {
     fun chatsIn(project: String?) = chats.filter { it.agentId == (project ?: main) }
     fun projectName(agent: String) = projects.find { it.id == agent }?.name
@@ -43,8 +43,7 @@ class Workspace(private val nouride: Nouride) {
     }
     private suspend fun artifactCard(h: ArtifactPage): ArtifactCard {
         val t = try { nouride.artifactInfo(h) } catch (_: NourideRejected) { ArtifactInfo() }
-        val kind = KIND_NAMES[t.kind] ?: t.kind
-        return ArtifactCard(t.pages.firstOrNull()?.let { h.copy(path = it.path) } ?: h, t.title ?: prettify(h.name), if (t.pages.size > 1) "$kind, ${t.pages.size} halaman" else kind)
+        return ArtifactCard(t.pages.firstOrNull()?.let { h.copy(path = it.path) } ?: h, t.title ?: prettify(h.name), t.kind, t.pages.size)
     }
 
     /** What a project's tile is drawn from. Outside every project it is the app's own tile. */
@@ -65,7 +64,7 @@ class Workspace(private val nouride: Nouride) {
     suspend fun addFiles(id: String, files: List<Upload>): List<WireDocument> {
         val p = _contents.value.projects.find { it.id == id }
         // The name could clash with another collection, so the agent's id is added.
-        val k = knowledge(id) ?: nouride.createCollection("${p?.name ?: id} ($id)", p?.caption.orEmpty(), id)?.id ?: throw NourideRejected(0, "Tempat file proyeknya belum bisa dibuat.")
+        val k = knowledge(id) ?: nouride.createCollection("${p?.name ?: id} ($id)", p?.caption.orEmpty(), id)?.id ?: throw NourideRejected(0, said("The place for the project's files couldn't be made."))
         nouride.addDocuments(k, files)
         return nouride.listDocuments(k)
     }
@@ -73,7 +72,6 @@ class Workspace(private val nouride: Nouride) {
     private suspend fun knowledge(id: String) = nouride.knowledge().find { !it.archived && it.agents == listOf(id) }?.id
 
     companion object {
-        private val KIND_NAMES = mapOf("html" to "Halaman", "markdown" to "Tulisan", "table" to "Tabel", "pdf" to "PDF", "picture" to "Gambar", "video" to "Video", "audio" to "Suara")
         fun prettify(name: String) = name.replace(Regex("[-_]"), " ").replaceFirstChar { it.uppercase() }
         /** Lowercase letters, digits and hyphens, without clashing with an existing one. */
         fun newId(name: String, taken: Set<String>): String {

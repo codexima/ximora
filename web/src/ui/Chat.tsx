@@ -1,7 +1,8 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { ArrowDown, BookOpen, Brain, Check, ChevronRight, Copy, File as FileIcon, Info, MousePointerClick, PencilLine, Search, ShieldQuestion, Terminal } from "lucide-preact";
 import { modelName, type Artifact, type Chat, type Engine, type Pointed, type Step, type Turn } from "../engine/types";
-import { Markdown, Mascot, seconds } from "./bits";
+import { say, t } from "../words";
+import { Markdown, Mascot, kindOf, seconds } from "./bits";
 import { Composer } from "./Composer";
 import { Thumb } from "./Frame";
 
@@ -13,13 +14,13 @@ function Steps({ turn }: { turn: Turn }) {
   const [, tick] = useState(0);
   useEffect(() => { if (!live) return; const t = setInterval(() => tick((n) => n + 1), 1000); return () => clearInterval(t); }, [live]);
   const now = turn.steps.at(-1);
-  if (!turn.steps.length) return live && !turn.reply ? <p className="work"><Mascot is="working" size={44} />{turn.now ?? "Lagi mikir"}</p> : null;
+  if (!turn.steps.length) return live && !turn.reply ? <p className="work"><Mascot is="working" size={44} />{turn.now ?? t("Thinking…")}</p> : null;
   const took = seconds((turn.endedAt ?? Date.now()) - turn.startedAt);
   return (
     <div className="steps">
       <button type="button" className="work" aria-expanded={open} onClick={() => setOpen(!open)}>
         {live && !(turn.approval && !turn.approval.answer) && <Mascot is="working" size={44} />}
-        <span>{live && now?.state === "run" ? <>{now.text}{(turn.now ?? now.detail) && <small> · {turn.now ?? now.detail}</small>}</> : `${turn.steps.length} langkah, ${took}`}</span>
+        <span>{live && now?.state === "run" ? <>{now.text}{(turn.now ?? now.detail) && <small> · {turn.now ?? now.detail}</small>}</> : t("{n} steps, {time}", { n: turn.steps.length, time: took })}</span>
         <ChevronRight size={16} class={open ? "down" : ""} />
       </button>
       {open && <ol>{turn.steps.map((s) => { const I = ICON[s.kind]; return <li key={s.id} className={s.state}><I size={17} /><div><p>{s.text}{s.ms !== undefined && <small>{seconds(s.ms)}</small>}</p>{s.detail && <pre>{s.detail}</pre>}</div></li>; })}</ol>}
@@ -32,7 +33,7 @@ function ArtifactCard({ a, version, active, onOpen }: { a: Artifact; version?: n
   return (
     <button type="button" className="card" aria-pressed={active} onClick={onOpen}>
       <Thumb a={a} html={v?.pages[0]!.html} />
-      <span><b>{a.name}</b><small>{v ? `${a.kind}, versi ${v.n}${v.pages.length > 1 ? `, ${v.pages.length} halaman` : ""}` : a.kind}</small></span>
+      <span><b>{a.name}</b><small>{v ? t("{kind}, version {n}", { kind: kindOf(a), n: v.n }) : kindOf(a)}</small></span>
     </button>
   );
 }
@@ -46,19 +47,19 @@ function TurnView({ turn, chat, engine, artifacts, open, onOpen }: { turn: Turn;
         {turn.pointed && <span className="chip on"><MousePointerClick size={15} />{turn.pointed}</span>}
         {turn.files?.map((f) => <span className="chip" key={f.name}><FileIcon size={15} />{f.name}</span>)}
         {turn.prompt && <p>{turn.prompt}</p>}
-        {turn.auto && <small>Dimulai sendiri oleh agent</small>}
+        {turn.auto && <small>{t("Started by the agent itself")}</small>}
       </div>
       <div className="theirs">
         <Steps turn={turn} />
-        {turn.steers?.map((s, i) => <div className="mine steer" key={i}><p>{s}</p><small>Disisipkan selagi kerja</small></div>)}
-        {ap && !ap.answer && live && <p className="plea"><Mascot is="asking" size={52} />Agent butuh izinmu.</p>}
+        {turn.steers?.map((s, i) => <div className="mine steer" key={i}><p>{s}</p><small>{t("Added while it was working")}</small></div>)}
+        {ap && !ap.answer && live && <p className="plea"><Mascot is="asking" size={52} />{t("The agent needs your approval.")}</p>}
         {ap && (
-          <section className="ask" aria-label="Minta izin">
-            <h3><ShieldQuestion size={20} />{ap.title}</h3>
+          <section className="ask" aria-label={t("Approval request")}>
+            <h3><ShieldQuestion size={20} />{say(ap.title)}</h3>
             <pre>{ap.command}</pre>
-            {ap.answer ? <p className="done">{ap.answer === "deny" ? "Kamu tolak" : ap.answer === "allow-once" ? "Kamu izinkan sekali" : "Kamu izinkan seterusnya"}</p>
-              : live ? <div className="acts"><button type="button" className="main" onClick={() => engine.answer(chat.id, ap.id, "allow-once")}>Izinkan sekali</button>{ap.grantable !== false && <button type="button" onClick={() => engine.answer(chat.id, ap.id, "allow-always")}>Izinkan seterusnya</button>}<button type="button" onClick={() => engine.answer(chat.id, ap.id, "deny")}>Tolak</button></div>
-              : <p className="done">Sudah nggak menunggu</p>}
+            {ap.answer ? <p className="done">{ap.answer === "deny" ? t("You denied this") : ap.answer === "allow-once" ? t("You allowed this once") : t("You always allow this")}</p>
+              : live ? <div className="acts"><button type="button" className="main" onClick={() => engine.answer(chat.id, ap.id, "allow-once")}>{t("Allow once")}</button>{ap.grantable !== false && <button type="button" onClick={() => engine.answer(chat.id, ap.id, "allow-always")}>{t("Always allow")}</button>}<button type="button" onClick={() => engine.answer(chat.id, ap.id, "deny")}>{t("Deny")}</button></div>
+              : <p className="done">{t("No longer waiting")}</p>}
           </section>
         )}
         {turn.reply && <Markdown text={turn.reply} />}
@@ -67,12 +68,12 @@ function TurnView({ turn, chat, engine, artifacts, open, onOpen }: { turn: Turn;
         )}
         {turn.artifacts?.map((x) => { const a = artifacts.find((y) => y.id === x.id); return a && <ArtifactCard key={x.id} a={a} version={x.version} active={open === a.id} onOpen={() => onOpen(a.id, x.version)} />; })}
         {turn.out && turn.out.length > 0 && <div className="chips">{turn.out.map((f, i) => f.url ? <a className="chip" key={i} href={f.url} target="_blank" rel="noreferrer"><FileIcon size={15} />{f.name}</a> : <span className="chip" key={i}>{f.name}</span>)}</div>}
-        {turn.status === "failed" && <p className="note">Gagal: {turn.error ?? "Nouride nggak bilang kenapa."}</p>}
-        {turn.status === "cancelled" && <p className="note">Kamu hentikan.</p>}
-        {turn.status === "interrupted" && <p className="note">Terputus di tengah jalan. Kirim lagi buat lanjut.</p>}
+        {turn.status === "failed" && <p className="note">{t("Failed: {reason}", { reason: turn.error ?? t("Nouride didn't say why.") })}</p>}
+        {turn.status === "cancelled" && <p className="note">{t("You stopped this.")}</p>}
+        {turn.status === "interrupted" && <p className="note">{t("Cut off partway. Send again to continue.")}</p>}
         {!live && turn.reply && (
           <div className="after">
-            <button type="button" className="icon small" aria-label="Salin jawaban" title="Salin jawaban" onClick={() => navigator.clipboard.writeText(turn.reply).then(() => { setCopied(true); setTimeout(() => setCopied(false), 1500); }).catch(() => {})}>{copied ? <Check size={17} /> : <Copy size={17} />}</button>
+            <button type="button" className="icon small" aria-label={t("Copy answer")} title={t("Copy answer")} onClick={() => navigator.clipboard.writeText(turn.reply).then(() => { setCopied(true); setTimeout(() => setCopied(false), 1500); }).catch(() => {})}>{copied ? <Check size={17} /> : <Copy size={17} />}</button>
             <small>{modelName(turn.model)}</small>
           </div>
         )}
@@ -104,12 +105,12 @@ export function ChatView({ chat, engine, open, onOpen, pointed, onUnpoint }: { c
   return (
     <>
       <div className="thread" ref={box} onScroll={(e) => { const b = e.currentTarget, near = b.scrollHeight - b.scrollTop - b.clientHeight < 80; stick.current = near; setAway(!near); }}>
-        <div className="col">{!chat.loaded && <p className="note">Lagi ngambil obrolannya…</p>}{chat.turns.map((t) => <TurnView key={t.id} turn={t} chat={chat} engine={engine} artifacts={artifacts} open={open} onOpen={onOpen} />)}</div>
+        <div className="col">{!chat.loaded && <p className="note">{t("Getting the chat…")}</p>}{chat.turns.map((t) => <TurnView key={t.id} turn={t} chat={chat} engine={engine} artifacts={artifacts} open={open} onOpen={onOpen} />)}</div>
       </div>
       <div className="dock">
-        {away && <button type="button" className="tobottom" aria-label="Ke pesan terbaru" onClick={() => { const b = box.current!; b.scrollTo({ top: b.scrollHeight, behavior: "smooth" }); }}><ArrowDown size={19} /></button>}
+        {away && <button type="button" className="tobottom" aria-label={t("To the newest message")} onClick={() => { const b = box.current!; b.scrollTo({ top: b.scrollHeight, behavior: "smooth" }); }}><ArrowDown size={19} /></button>}
         <div className="col">
-          {chat.readOnly ? <p className="note">Obrolan ini terjadi di aplikasi lain. Di sini cuma bisa dibaca, balasnya dari sana.</p> : <Composer id={chat.id} models={models[chat.projectId ?? ""] ?? []} efforts={efforts} prototype={engine.prototype} placeholder={busy ? "Tambahin sesuatu selagi dia kerja" : pointed ? "Mau diapain bagian ini?" : "Balas"} busy={busy} pointed={pointed} onUnpoint={onUnpoint} focusOn={pointed}
+          {chat.readOnly ? <p className="note">{t("This chat happens in another app. Here you can only read it; reply from there.")}</p> : <Composer id={chat.id} models={models[chat.projectId ?? ""] ?? []} efforts={efforts} prototype={engine.prototype} placeholder={busy ? t("Add something while it works") : pointed ? t("What should happen to this part?") : t("Reply")} busy={busy} pointed={pointed} onUnpoint={onUnpoint} focusOn={pointed}
             onSend={(o) => { stick.current = true; void engine.send(chat.id, { ...o, pointed, artifactId: open }); onUnpoint(); }} onStop={() => engine.stop(chat.id)}
             model={chat.model} effort={chat.effort} onModel={(m, e) => engine.setModel(chat.id, m, e)} project={projects.find((p) => p.id === chat.projectId)} />}
         </div>

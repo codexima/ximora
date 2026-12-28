@@ -3,7 +3,9 @@ import type { ComponentChildren } from "preact";
 import { marked } from "marked";
 import DOMPurify from "dompurify";
 import drawings from "../../../shared/art/shapes.json";
+import type { Artifact, Chat } from "../engine/types";
 import { art, brand, light, type MascotState, type Shape } from "../brand";
+import { locale, t, word } from "../words";
 
 const { tiles, pictures, busy } = drawings as unknown as {
   tiles: { colors: string[][]; patterns: Shape[][] }; pictures: Record<"page" | "text" | "table" | "picture", Shape[]>; busy: { box: number[]; shapes: Shape[] };
@@ -46,10 +48,10 @@ export function Tile({ seed, scale = 40, className }: { seed: string; scale?: nu
   );
 }
 
-/** The picture for an artifact without a preview: its project's tile, and a sketch of its kind. `kind` is the word on the card. */
+/** The picture for an artifact without a preview: its project's tile, and a sketch of its kind. `kind` is Nouride's own word for it. */
 export const Sketch = ({ seed, kind }: { seed: string; kind: string }) => (
   <svg viewBox="0 0 96 72" preserveAspectRatio="xMidYMid slice" width="100%" height="100%" aria-hidden="true"><rect width="96" height="72" fill="#fff" /><svg width="24" height="72"><Tile seed={seed} scale={24} /></svg>
-    <Shapes of={pictures[/^Tabel/.test(kind) ? "table" : /^(Tulisan|PDF)/.test(kind) ? "text" : /^(Gambar|Video)/.test(kind) ? "picture" : "page"]} color={(c) => (c === "soft" ? light("hairline") : c === "lead" ? light("accent") : c === "loud" ? light("roof") : tileColors()[2]![0]!)} /></svg>
+    <Shapes of={pictures[kind === "table" ? "table" : kind === "markdown" || kind === "pdf" ? "text" : kind === "picture" || kind === "video" ? "picture" : "page"]} color={(c) => (c === "soft" ? light("hairline") : c === "lead" ? light("accent") : c === "loud" ? light("roof") : tileColors()[2]![0]!)} /></svg>
 );
 
 /** An input that has just appeared is ready to type in. */
@@ -70,17 +72,26 @@ export function Markdown({ text }: { text: string }) {
 
 export function ago(at: number, now = Date.now()) {
   const m = Math.round((now - at) / 60_000);
-  if (m < 1) return "baru saja";
-  if (m < 60) return `${m} menit lalu`;
-  if (m < 24 * 60) return `${Math.round(m / 60)} jam lalu`;
+  if (m < 1) return t("just now");
+  if (m < 60) return t("{n} minutes ago", { n: m });
+  if (m < 24 * 60) return t("{n} hours ago", { n: Math.round(m / 60) });
   const d = Math.round(m / 1440);
-  return d < 7 ? `${d} hari lalu` : new Date(at).toLocaleDateString("id-ID", { day: "numeric", month: "short" });
+  return d < 7 ? t("{n} days ago", { n: d }) : new Date(at).toLocaleDateString(locale(), { day: "numeric", month: "short" });
 }
-export const seconds = (ms: number) => (ms < 60_000 ? `${Math.max(1, Math.round(ms / 1000))} detik` : `${Math.floor(ms / 60_000)} menit ${Math.round((ms % 60_000) / 1000)} detik`);
-export const size = (b: number) => (b < 1024 * 1024 ? `${Math.max(1, Math.round(b / 1024))} KB` : `${(b / 1024 / 1024).toFixed(1).replace(".", ",")} MB`);
+export const seconds = (ms: number) => (ms < 60_000 ? t("{n} seconds", { n: Math.max(1, Math.round(ms / 1000)) }) : t("{m} min {s} sec", { m: Math.floor(ms / 60_000), s: Math.round((ms % 60_000) / 1000) }));
+export const size = (b: number) => (b < 1024 * 1024 ? `${Math.max(1, Math.round(b / 1024))} KB` : `${(b / 1024 / 1024).toLocaleString(locale(), { minimumFractionDigits: 1, maximumFractionDigits: 1 })} MB`);
+
+const KINDS: Record<string, string> = { html: word("Page"), markdown: word("Document"), table: word("Table"), pdf: word("PDF"), picture: word("Picture"), video: word("Video"), audio: word("Audio") };
+/** What an artifact is, in words. Nouride keeps it as `html`, `table` and so on. */
+export function kindOf(a: Artifact) {
+  const kind = KINDS[a.kind] ? t(KINDS[a.kind]!) : a.kind, n = a.versions.at(-1)?.pages.length ?? a.remote?.pages.length ?? 1;
+  return n > 1 ? t("{kind}, {n} pages", { kind, n }) : kind;
+}
+/** A chat gets its title from Nouride after the first answer. */
+export const titleOf = (c: Chat) => c.title || t("New chat");
 
 /** An honest marker for what Nouride can't supply yet. */
-export const Missing = ({ children = "Belum ada di Nouride" }: { children?: ComponentChildren }) => <span className="missing">{children}</span>;
+export const Missing = ({ children }: { children?: ComponentChildren }) => <span className="missing">{children ?? t("Not in Nouride yet")}</span>;
 
 /** A button with a menu that closes by itself on a press outside it or on Escape. */
 export function Pop({ label, button, children, className = "", align = "left", up }: { label: string; button: ComponentChildren; children: (close: () => void) => ComponentChildren; className?: string; align?: "left" | "right"; up?: boolean }) {

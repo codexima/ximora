@@ -4,6 +4,7 @@
  * Names stay close to Nouride (turn, step, approval) on purpose, so the real engine only has to fill in these shapes.
  * Routes in the comments are under Nouride's /api/control, read from the repository at commit 99aca87.
  */
+import { t, word, type Said } from "../words.ts";
 
 export type StepState = "run" | "ok" | "fail";
 
@@ -20,7 +21,7 @@ export interface Step {
 /** A pending approval: `waiting` in the event stream, answered through POST /approvals/:id/{allow-once,allow-always,deny}. */
 export interface Approval {
   id: string;
-  title: string;
+  title: Said;
   command: string;
   /** "Allow always" is only offered when it has a use. */
   grantable?: boolean;
@@ -79,6 +80,7 @@ export interface Chat {
   id: string;
   /** null: the main agent. Otherwise its project, which is its agent. It can't move once the chat exists. */
   projectId: string | null;
+  /** Empty while Nouride has no title for it yet. */
   title: string;
   updatedAt: number;
   pinned?: boolean;
@@ -129,6 +131,7 @@ export interface Artifact {
   projectId: string | null;
   chatId: string | null;
   name: string;
+  /** `html`, `markdown`, `table`, `pdf`, `picture`, `video` or `audio`, as Nouride names it. */
   kind: string;
   updatedAt?: number;
   /** Empty on the real engine: Nouride only keeps the latest version. */
@@ -157,7 +160,7 @@ export interface State {
   /** The stream dropped and is being retried. What is on screen stays readable. */
   offline?: boolean;
   /** A short notice at the top of the screen: a failed save, a refusal, and the like. */
-  notice?: string;
+  notice?: Said;
   /** Name and model of the main agent. */
   main: { name: string; model: string };
   /** Model choices per project; "" for the main agent. */
@@ -258,16 +261,16 @@ export const MODELS: Option[] = [
   { id: "kimi-k3", name: "Kimi K3", note: "Dokumen panjang dan kode" },
 ];
 export const EFFORTS: Option[] = [
-  { id: "low", name: "Ringan" },
-  { id: "medium", name: "Sedang" },
-  { id: "high", name: "Dalam" },
+  { id: "low", name: "Low" },
+  { id: "medium", name: "Medium" },
+  { id: "high", name: "High" },
 ];
-const LEVEL: Record<string, string> = { none: "Tanpa mikir", minimal: "Minim", low: "Ringan", medium: "Sedang", high: "Dalam", xhigh: "Lebih dalam", max: "Paling dalam" };
-export const effortName = (id: string) => LEVEL[id] ?? id;
+const LEVEL: Record<string, string> = { none: word("No thinking"), minimal: word("Minimal"), low: word("Low"), medium: word("Medium"), high: word("High"), xhigh: word("Higher"), max: word("Highest") };
+export const effortName = (id: string) => (LEVEL[id] ? t(LEVEL[id]) : id);
 /** `deepseek/deepseek-v4-pro` becomes `Deepseek v4 pro` when the name isn't known. */
 export const modelName = (id: string) => {
   const known = MODELS.find((m) => m.id === id || id.endsWith(`/${m.id}`));
   if (known) return known.name;
   const last = id.split("/").pop()!.replace(/[-_]/g, " ");
-  return last ? last[0]!.toUpperCase() + last.slice(1) : "Bawaan";
+  return last ? last[0]!.toUpperCase() + last.slice(1) : t("Default");
 };

@@ -1,5 +1,7 @@
 package ximora.app.ui
 
+import ximora.core.word
+import ximora.app.tr
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -59,6 +61,10 @@ fun TopBar(title: String, leading: @Composable () -> Unit, below: String? = null
     }
     trailing()
 }
+
+private val KINDS = mapOf("html" to word("Page"), "markdown" to word("Document"), "table" to word("Table"), "pdf" to word("PDF"), "picture" to word("Picture"), "video" to word("Video"), "audio" to word("Audio"))
+/** What an artifact is, in words. Nouride keeps it as `html`, `table` and so on. */
+fun kindName(kind: String, pages: Int = 1): String { val name = KINDS[kind]?.let { tr(it) } ?: kind; return if (pages > 1) tr("{kind}, {n} pages", "kind" to name, "n" to pages) else name }
 
 /** One list row that can be tapped. `sketchOf` is an artifact's kind, and turns the tile into its picture. */
 @Composable

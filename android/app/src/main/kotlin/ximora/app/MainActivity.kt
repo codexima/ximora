@@ -33,7 +33,7 @@ import ximora.app.ui.AppButton
 class MainActivity : ComponentActivity() {
     override fun attachBaseContext(base: Context) { super.attachBaseContext(base); ThemeChoice.read(base).overrideConfiguration()?.let(::applyOverrideConfiguration) }
     override fun onCreate(b: Bundle?) {
-        super.onCreate(b); enableEdgeToEdge()
+        super.onCreate(b); enableEdgeToEdge(); AppWords.load(this)
         val app = application as XimoraApplication
         setContent { AppTheme {
             var notes by remember { mutableStateOf(app.crashReport.takeIf { it.exists() }?.readText()) }
@@ -46,10 +46,10 @@ class MainActivity : ComponentActivity() {
 private fun CrashScreen(contents: String, onContinue: () -> Unit) {
     val c = LocalContext.current; val w = LocalAppColors.current
     Column(Modifier.fillMaxSize().background(w.backdrop).safeDrawingPadding().padding(24.dp), Arrangement.spacedBy(14.dp)) {
-        Text("Tadi app-nya mati sendiri", style = MaterialTheme.typography.headlineMedium)
-        Text("Catatan di bawah cuma ada di HP ini. Bagikan kalau mau dibetulkan.", color = w.muted)
-        AppButton("Bagikan catatannya", main = true) { c.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, contents), null)) }
-        AppButton("Lanjut buka app", onTap = onContinue)
+        Text(tr("The app closed by itself earlier"), style = MaterialTheme.typography.headlineMedium)
+        Text(tr("The note below only exists on this phone. Share it if you want this fixed."), color = w.muted)
+        AppButton(tr("Share the note"), main = true) { c.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, contents), null)) }
+        AppButton(tr("Continue to the app"), onTap = onContinue)
         SelectionContainer(Modifier.weight(1f).verticalScroll(rememberScrollState())) { Text(contents, color = w.muted, style = MaterialTheme.typography.bodySmall) }
     }
 }

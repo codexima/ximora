@@ -21,6 +21,7 @@ The browser tests need `npm install` in `test/e2e` (puppeteer-core and @sparticu
 - `src/engine/nouride.ts`, `stream.ts`, `reduce.ts`: the real engine, the event stream, and the rules that assemble it.
 - `src/engine/mock.ts` and `seed.ts`: the mock engine and sample data for the prototype.
 - `src/ui/`: the interface, written with Preact.
+- `src/words.ts`: the interface's words in Indonesian and English, from `../shared/words`. The prototype's sample data and its feature map are in Indonesian only.
 - `src/brand.ts`: the name, logo, mascot and colors, read from `brand.json` when the page opens. See `../brands/README.md`.
 
 The marks, the tiles and the mascot are original. Plus Jakarta Sans (OFL), Lucide icons (ISC), Preact and marked (MIT), DOMPurify (MPL-2.0/Apache-2.0).

@@ -8,12 +8,12 @@ import java.io.IOException
 
 data class Exchange(val id: String, val question: String, val answer: String, val state: TurnState, val steps: List<Step> = emptyList(), val artifact: List<ArtifactPage> = emptyList(), val busy: String? = null, val failureText: String? = null, val approvals: ToolApproval? = null, val choices: List<String> = emptyList(), val attachments: List<String> = emptyList())
 /** What the agent wants to run, shown in full before its buttons can be pressed. */
-data class ToolApproval(val id: String, val title: String, val contents: String, val canAllowAlways: Boolean, val decision: Decision? = null)
+data class ToolApproval(val id: String, val title: Said, val contents: String, val canAllowAlways: Boolean, val decision: Decision? = null)
 
 fun toolApprovalOf(a: WireApproval): ToolApproval {
     val p = a.preview
     val contents = if (p?.kind == "command") p.command else p?.hunk?.joinToString("\n") { "${it.sign} ${it.text}" } ?: p?.path ?: p?.json
-    val title = when (p?.kind) { "command" -> "Mau menjalankan perintah"; "new_file" -> "Mau bikin file baru"; "overwrite" -> "Mau menimpa file"; "edit" -> "Mau mengubah ${p.path ?: "file"}"; else -> "Mau memakai ${a.tool}" }
+    val title = when (p?.kind) { "command" -> said("Wants to run a command"); "new_file" -> said("Wants to create a new file"); "overwrite" -> said("Wants to overwrite a file"); "edit" -> p.path?.let { said("Wants to change {path}", "path" to it) } ?: said("Wants to change a file"); else -> said("Wants to use {tool}", "tool" to a.tool) }
     return ToolApproval(a.id, title, listOfNotNull(contents, a.reason).filter { it.isNotEmpty() }.joinToString("\n\n"), a.grantable)
 }
 
@@ -59,7 +59,7 @@ class Chat(private val nouride: Nouride, private val agent: String, private val 
             }
         } catch (e: TokenRejected) { throw e } catch (e: IOException) {
             // The stream is open but its history couldn't be fetched: keep what is drawn, then start over.
-            _state.update { it.copy(connected = false, message = e.message ?: "Sambungannya putus.") }
+            _state.update { it.copy(connected = false, message = e.message ?: "The connection dropped.") }
             eventStream.waitBeforeRetry(failures++)
         }
     }

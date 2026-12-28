@@ -1,0 +1,14 @@
+{
+ "{file}, {n} rows": "{file}, {n} row",
+ "{n} days": "{n} day",
+ "{kind}, {n} pages": "{kind}, {n} page",
+ "{n} steps": "{n} step",
+ "{n} steps, {time}": "{n} step, {time}",
+ "{n} steps, some failed": "{n} step, and it failed",
+ "{n} chats": "{n} chat",
+ "{n} files": "{n} file",
+ "{n} minutes ago": "{n} minute ago",
+ "{n} hours ago": "{n} hour ago",
+ "{n} days ago": "{n} day ago",
+ "{n} seconds": "{n} second"
+}

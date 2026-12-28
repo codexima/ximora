@@ -37,7 +37,7 @@ class XimoraApplication : Application() {
     fun chatFor(t: ChatPlace): Chat = openChats.getOrPut(t.session) { Chat(nouride, t.agent, initialSession = t.session) }
 
     /** Its socket is opened on another thread, because Android forbids that on the main one. */
-    override fun onCreate() { super.onCreate(); recordCrashes(); thread { workspace }.join(); thread { followServerName() } }
+    override fun onCreate() { super.onCreate(); AppWords.load(this); recordCrashes(); thread { workspace }.join(); thread { followServerName() } }
 
     /** There is no crash reporter: the cause is only kept on the phone, and shown the next time the app opens. */
     val crashReport by lazy { File(filesDir, "crash.txt") }

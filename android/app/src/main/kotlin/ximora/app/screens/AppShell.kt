@@ -1,5 +1,8 @@
 package ximora.app.screens
 
+import ximora.core.word
+import ximora.app.shortDate
+import ximora.app.reasonOf
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -51,6 +54,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import ximora.app.tr
 import ximora.app.ChatPlace
 import ximora.app.XimoraApplication
 import ximora.app.R
@@ -85,7 +89,7 @@ class Navigator(val backStack: SnapshotStateList<Destination>, val app: XimoraAp
     fun main(t: Destination) { val fresh = listOf(Destination("chats"), t).distinct(); if (backStack.toList() != fresh) { backStack.clear(); backStack += fresh } }
     fun swap(t: Destination) { backStack[backStack.lastIndex] = t }
     fun goBack() { if (backStack.size > 1) backStack.removeAt(backStack.lastIndex) }
-    fun attempt(onFail: () -> Unit = {}, action: suspend () -> Unit) = scope.launch { try { action() } catch (e: CancellationException) { throw e } catch (e: Exception) { onFail(); notify(e.message ?: "Ada yang gagal. Coba lagi.") } }
+    fun attempt(onFail: () -> Unit = {}, action: suspend () -> Unit) = scope.launch { try { action() } catch (e: CancellationException) { throw e } catch (e: Exception) { onFail(); notify(reasonOf(e, tr("Something failed. Try again."))) } }
     fun notify(text: String) { scope.launch { notice.currentSnackbarData?.dismiss(); notice.showSnackbar(text) } }
 }
 
@@ -94,7 +98,7 @@ private val StackSaver = Saver<SnapshotStateList<Destination>, ArrayList<String>
     restore = { l -> mutableStateListOf<Destination>().apply { addAll(l.map { s -> s.split("\u0000").let { Destination(it[0], it.drop(1)) } }) } },
 )
 
-private val TABS = listOf(Triple("chats", "Obrolan", R.drawable.ic_chat), Triple("projects", "Proyek", R.drawable.ic_project), Triple("gallery", "Artifacts", R.drawable.ic_artifact))
+private val TABS = listOf(Triple("chats", word("Chats"), R.drawable.ic_chat), Triple("projects", word("Projects"), R.drawable.ic_project), Triple("gallery", word("Artifacts"), R.drawable.ic_artifact))
 
 /** Three tabs at the bottom. The bar disappears inside a chat or an artifact, so the message box gets the lowest spot. */
 @Composable
@@ -124,7 +128,7 @@ fun AppShell(app: XimoraApplication) {
             SnackbarHost(notice, Modifier.align(Alignment.BottomCenter).padding(bottom = if (onTab) 8.dp else 84.dp))
         }
         if (onTab) NavigationBar(containerColor = w.backdrop, tonalElevation = 0.dp, windowInsets = WindowInsets(0, 0, 0, 0)) { TABS.forEach { (kind, name, icon) ->
-            NavigationBarItem(current.kind == kind, { navigator.main(Destination(kind)) }, { Icon(painterResource(icon), null, Modifier.size(23.dp)) }, label = { Text(name) }, colors = NavigationBarItemDefaults.colors(selectedIconColor = w.onAccent, selectedTextColor = w.ink, indicatorColor = w.accent, unselectedIconColor = w.muted, unselectedTextColor = w.muted))
+            NavigationBarItem(current.kind == kind, { navigator.main(Destination(kind)) }, { Icon(painterResource(icon), null, Modifier.size(23.dp)) }, label = { Text(tr(name)) }, colors = NavigationBarItemDefaults.colors(selectedIconColor = w.onAccent, selectedTextColor = w.ink, indicatorColor = w.accent, unselectedIconColor = w.muted, unselectedTextColor = w.muted))
         } }
     }
 }
@@ -135,26 +139,26 @@ private fun ChatList(p: Navigator) {
     val w = LocalAppColors.current; val contents by p.app.workspace.contents.collectAsStateWithLifecycle(); val type = MaterialTheme.typography
     var search by rememberSaveable { mutableStateOf("") }; var found by remember { mutableStateOf<List<WireSession>?>(null) }
     // Nouride searches titles and first questions; while waiting, what is already here is filtered locally.
-    LaunchedEffect(search) { found = null; if (search.isBlank()) return@LaunchedEffect; delay(300); try { found = p.app.workspace.search(search) } catch (e: CancellationException) { throw e } catch (e: Exception) { p.notify(e.message ?: "Pencariannya gagal.") } }
+    LaunchedEffect(search) { found = null; if (search.isBlank()) return@LaunchedEffect; delay(300); try { found = p.app.workspace.search(search) } catch (e: CancellationException) { throw e } catch (e: Exception) { p.notify(reasonOf(e, tr("The search failed."))) } }
     Column(Modifier.fillMaxSize()) {
-        Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp, top = 6.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) { AppMark(); Text(p.app.appName.collectAsStateWithLifecycle().value, Modifier.weight(1f).semantics { heading() }, style = type.titleLarge); Row { ThemeButton(); AppIconButton(R.drawable.ic_connection, "Sambungan") { p.goTo(Destination("connection")) } } }
+        Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp, top = 6.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) { AppMark(); Text(p.app.appName.collectAsStateWithLifecycle().value, Modifier.weight(1f).semantics { heading() }, style = type.titleLarge); Row { ThemeButton(); LanguageButton(); AppIconButton(R.drawable.ic_connection, tr("Connection")) { p.goTo(Destination("connection")) } } }
         Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), Arrangement.spacedBy(10.dp)) {
-            AppButton("Obrolan baru", Modifier.fillMaxWidth(), main = true, icon = R.drawable.ic_compose) { p.goTo(Destination.home()) }
+            AppButton(tr("New chat"), Modifier.fillMaxWidth(), main = true, icon = R.drawable.ic_compose) { p.goTo(Destination.home()) }
             Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(w.tile).heightIn(min = 48.dp).padding(start = 16.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
                 AppIcon(R.drawable.ic_search, color = w.muted, iconSize = 18.dp)
-                BasicTextField(search, { search = it }, Modifier.weight(1f).heightIn(min = 48.dp).testTag("search").semantics { contentDescription = "Cari obrolan" }, singleLine = true, textStyle = type.bodyLarge.copy(color = w.ink), cursorBrush = SolidColor(w.accent), decorationBox = { d -> Box(contentAlignment = Alignment.CenterStart) { if (search.isEmpty()) Text("Cari obrolan", color = w.muted, style = type.bodyLarge); d() } })
-                if (search.isNotEmpty()) AppIconButton(R.drawable.ic_close, "Kosongkan pencarian") { search = "" }
+                BasicTextField(search, { search = it }, Modifier.weight(1f).heightIn(min = 48.dp).testTag("search").semantics { contentDescription = tr("Search chats") }, singleLine = true, textStyle = type.bodyLarge.copy(color = w.ink), cursorBrush = SolidColor(w.accent), decorationBox = { d -> Box(contentAlignment = Alignment.CenterStart) { if (search.isEmpty()) Text(tr("Search chats"), color = w.muted, style = type.bodyLarge); d() } })
+                if (search.isNotEmpty()) AppIconButton(R.drawable.ic_close, tr("Clear search")) { search = "" }
             }
         }
         val entries = found ?: if (search.isBlank()) contents.chats else contents.chats.filter { it.title.orEmpty().contains(search.trim(), true) }
         LazyColumn(Modifier.weight(1f).padding(horizontal = 8.dp).testTag("chat-list")) {
-            if (entries.isEmpty()) item { if (search.isBlank() && contents.ready) EmptyState("Belum ada obrolan. Mulai yang pertama dari tombol di atas.") else Text(if (search.isBlank()) "Lagi diambil…" else "Nggak ada yang cocok.", Modifier.padding(12.dp), color = w.muted, style = type.bodyMedium) }
-            items(entries, key = { it.id }) { s -> PickRow(s.title ?: "Obrolan baru", if (s.running) "Lagi kerja" else listOfNotNull(contents.projectName(s.agentId), timeAgo(s.updatedAt)).joinToString(", "), seed = s.agentId.takeIf { contents.projectName(it) != null } ?: "main") { p.goTo(Destination.chat(ChatPlace.from(s))) } }
+            if (entries.isEmpty()) item { if (search.isBlank() && contents.ready) EmptyState(tr("No chats yet. Start the first one with the button above.")) else Text(if (search.isBlank()) tr("Loading…") else tr("Nothing matches."), Modifier.padding(12.dp), color = w.muted, style = type.bodyMedium) }
+            items(entries, key = { it.id }) { s -> PickRow(s.title ?: tr("New chat"), if (s.running) tr("Working") else listOfNotNull(contents.projectName(s.agentId), timeAgo(s.updatedAt)).joinToString(", "), seed = s.agentId.takeIf { contents.projectName(it) != null } ?: "main") { p.goTo(Destination.chat(ChatPlace.from(s))) } }
         }
     }
 }
 
 fun timeAgo(at: Long, now: Long = System.currentTimeMillis()): String {
     val m = (now - at) / 60_000
-    return when { m < 1 -> "baru saja"; m < 60 -> "$m menit lalu"; m < 24 * 60 -> "${m / 60} jam lalu"; m < 7 * 24 * 60 -> "${m / 1440} hari lalu"; else -> java.text.SimpleDateFormat("d MMM", java.util.Locale.forLanguageTag("id-ID")).format(java.util.Date(at)) }
+    return when { m < 1 -> tr("just now"); m < 60 -> tr("{n} minutes ago", "n" to m); m < 24 * 60 -> tr("{n} hours ago", "n" to m / 60); m < 7 * 24 * 60 -> tr("{n} days ago", "n" to m / 1440); else -> shortDate(at) }
 }

@@ -17,6 +17,7 @@ The web client and the Android app read the same `files/`.
 |---|---|
 | `name` | Shown in the browser tab, in the menu and inside the app. On Android also under the icon. |
 | `android.applicationId` | The Android package id. It has to be unique on a phone. Changing it later makes Android see a new app. |
+| `language` | The language it starts in: `id` (Indonesian), `en` (English) or `device`, which follows the phone or browser. Without it: `device`. Everyone can change it inside the app. |
 | `icon` | The browser tab icon, SVG or PNG. |
 | `logo`, `logoDark` | The logo as an image. PNG or WebP works in both clients, SVG only on the web. `logoDark` is optional. |
 | `mascot` | Images for five moments: `hello`, `working`, `asking`, `offline`, `empty`. Leave out any you don't have. |

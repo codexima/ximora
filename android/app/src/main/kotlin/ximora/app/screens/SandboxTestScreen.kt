@@ -30,6 +30,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import ximora.app.tr
 import ximora.app.ArtifactFrame
 import ximora.app.BuildConfig
 import ximora.app.R
@@ -48,6 +49,8 @@ import org.json.JSONObject
 
 data class CheckResult(val name: String, val passed: Boolean, val detail: String?)
 
+private fun resultLine(r: CheckResult) = if (r.passed) tr("Passed: {name}", "name" to r.name) else tr("Failed: {name}", "name" to r.name)
+
 /** Tests the artifact sandbox with this phone's own WebView. The result can be shared. */
 @Composable
 fun SandboxTestScreen(p: Navigator) {
@@ -55,16 +58,16 @@ fun SandboxTestScreen(p: Navigator) {
     LaunchedEffect(Unit) {
         // Its own fake server, so chat traffic isn't recorded along with it.
         val t = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { FakeServer() }
-        try { kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) { checkSandbox(c, container, t) { results += it } } } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { results += CheckResult("Tesnya sendiri berhenti", false, e.toString()) } finally { t.close() }
-        val failures = results.count { !it.passed }; val engine = WebView.getCurrentWebViewPackage()?.let { "${it.packageName} ${it.versionName}" } ?: "WebView nggak ketemu"
-        summaryLine = "${if (failures == 0) "Semua ${results.size} tes lulus" else "$failures dari ${results.size} tes gagal"}\nAndroid ${Build.VERSION.RELEASE}, ${Build.MANUFACTURER} ${Build.MODEL}\n$engine"
+        try { kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) { checkSandbox(c, container, t) { results += it } } } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { results += CheckResult(tr("The test itself stopped"), false, e.toString()) } finally { t.close() }
+        val failures = results.count { !it.passed }; val engine = WebView.getCurrentWebViewPackage()?.let { "${it.packageName} ${it.versionName}" } ?: tr("No WebView found")
+        summaryLine = "${if (failures == 0) tr("All {n} tests passed", "n" to results.size) else tr("{failed} of {n} tests failed", "failed" to failures, "n" to results.size)}\nAndroid ${Build.VERSION.RELEASE}, ${Build.MANUFACTURER} ${Build.MODEL}\n$engine"
     }
     Column(Modifier.fillMaxSize()) {
-        TopBar("Tes kurungan artifact", { AppIconButton(R.drawable.ic_back, "Kembali") { p.goBack() } })
+        TopBar(tr("Artifact sandbox test"), { AppIconButton(R.drawable.ic_back, tr("Back")) { p.goBack() } })
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(16.dp).testTag("check-results"), Arrangement.spacedBy(12.dp)) {
-            Text(summaryLine ?: "Lagi dites…", style = type.titleMedium)
-            summaryLine?.let { r -> AppButton("Bagikan hasilnya") { c.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, "${p.app.appName.value} ${BuildConfig.VERSION_NAME}\n$r\n\n" + results.joinToString("\n") { (if (it.passed) "LULUS  " else "GAGAL  ") + it.name + (it.detail?.let { x -> " ($x)" }.orEmpty()) }), null)) } }
-            results.forEach { Column { Text((if (it.passed) "Lulus: " else "Gagal: ") + it.name, color = if (it.passed) w.ink else w.accent, style = type.bodyLarge); it.detail?.let { r -> Text(r, color = w.muted, style = type.bodySmall) } } }
+            Text(summaryLine ?: tr("Testing…"), style = type.titleMedium)
+            summaryLine?.let { r -> AppButton(tr("Share the result")) { c.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, "${p.app.appName.value} ${BuildConfig.VERSION_NAME}\n$r\n\n" + results.joinToString("\n") { resultLine(it) + (it.detail?.let { x -> " ($x)" }.orEmpty()) }), null)) } }
+            results.forEach { Column { Text(resultLine(it), color = if (it.passed) w.ink else w.accent, style = type.bodyLarge); it.detail?.let { r -> Text(r, color = w.muted, style = type.bodySmall) } } }
             if (summaryLine == null) AndroidView({ container }, Modifier.fillMaxWidth().height(120.dp))
         }
     }
@@ -80,24 +83,24 @@ private suspend fun checkSandbox(c: Context, container: FrameLayout, t: FakeServ
     } }
     plain.loadUrl(directUrl.toString()); val k = withTimeoutOrNull(10_000) { code.await() }; plain.destroy()
     val plainDest = t.requests.lastOrNull { it.route.startsWith("/artifact/") }?.dest
-    record("WebView menyebut tujuannya, jadi Nouride bisa menolak halaman di luar bingkai", k == 404 && plainDest == "document", "dijawab $k, Sec-Fetch-Dest: $plainDest")
+    record(tr("WebView says where a page is going, so Nouride can refuse one outside a frame"), k == 404 && plainDest == "document", "HTTP $k, Sec-Fetch-Dest: $plainDest")
 
     t.requests.clear()
     val channel = ArtifactFrame.newChannel(); val notice = java.util.concurrent.CopyOnWriteArrayList<Pair<String, String?>>(); val probe = CompletableDeferred<JSONObject>()
     val web = ArtifactFrame(c, n.baseUrl) { kind, contents -> notice += kind to contents; if (kind == "probe") probe.complete(JSONObject(contents!!)) }
     container.addView(web, FrameLayout.LayoutParams(-1, -1))
     try {
-        web.show(n.openArtifact(ArtifactPage(FakeServer.AGENT, "artifacts/uji/index.html"), channel), channel, "Halaman uji")
+        web.show(n.openArtifact(ArtifactPage(FakeServer.AGENT, "artifacts/uji/index.html"), channel), channel, tr("Artifact sandbox test"))
         val results = withTimeoutOrNull(15_000) { probe.await() }; delay(500)
         val x = t.requests.lastOrNull { it.route.startsWith("/artifact/") }
-        record("Halaman artifact tampil di bingkai buatan app", x?.code == 200 && x.dest == "iframe" && results != null, "dijawab ${x?.code}, Sec-Fetch-Dest: ${x?.dest}, Sec-Fetch-Site: ${x?.site}")
-        record("Tidak ada cookie yang ikut", x != null && !x.cookie)
-        if (results == null) record("Halaman uji melapor lewat jalur resmi", false, "yang diterima: ${notice.map { it.first }}") else {
-            record("Pesan dengan kanal palsu tidak diteruskan", results.optString("nrArtifact") == channel && notice.count { it.first == "probe" } == 1)
+        record(tr("The artifact page shows inside the app's own frame"), x?.code == 200 && x.dest == "iframe" && results != null, "HTTP ${x?.code}, Sec-Fetch-Dest: ${x?.dest}, Sec-Fetch-Site: ${x?.site}")
+        record(tr("No cookie goes along"), x != null && !x.cookie)
+        if (results == null) record(tr("The test page reports through the official channel"), false, "received: ${notice.map { it.first }}") else {
+            record(tr("A message with a fake channel isn't passed on"), results.optString("nrArtifact") == channel && notice.count { it.first == "probe" } == 1)
             val r = results.getJSONObject("results")
-            mapOf("cookie" to "Halaman tidak bisa membaca cookie", "storage" to "Halaman tidak bisa menyentuh penyimpanan browser", "parentDocument" to "Halaman tidak bisa membaca bingkainya", "parentBridge" to "Halaman tidak bisa mengambil jembatan dari bingkai", "ownBridge" to "Halaman tidak diberi jembatan ke app", "replacePage" to "Halaman tidak bisa mengganti layar app", "nourideApi" to "Halaman tidak bisa memanggil API Nouride", "outsideAddress" to "Halaman tidak bisa menghubungi internet")
-                .forEach { (lock, name) -> r.optString(lock, "tidak dilaporkan").let { record(name, it == "denied", it.takeIf { s -> s != "denied" }) } }
+            mapOf("cookie" to tr("The page can't read cookies"), "storage" to tr("The page can't touch the browser's storage"), "parentDocument" to tr("The page can't read its frame"), "parentBridge" to tr("The page can't take the bridge from its frame"), "ownBridge" to tr("The page isn't given a bridge to the app"), "replacePage" to tr("The page can't replace the app's screen"), "nourideApi" to tr("The page can't call Nouride's API"), "outsideAddress" to tr("The page can't reach the internet"))
+                .forEach { (lock, name) -> r.optString(lock, "not reported").let { record(name, it == "denied", it.takeIf { s -> s != "denied" }) } }
         }
-        record("API Nouride tidak pernah menerima permintaan dari halaman", t.requests.none { it.route.startsWith("/api/") && it.dest != null })
+        record(tr("Nouride's API never got a request from the page"), t.requests.none { it.route.startsWith("/api/") && it.dest != null })
     } finally { container.removeView(web); web.destroy() }
 }

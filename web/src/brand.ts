@@ -11,7 +11,7 @@ export type MascotState = "hello" | "working" | "asking" | "offline" | "empty";
 type Token = keyof typeof base;
 interface Art { mark?: { box: number[]; shapes: Shape[]; small: Shape[] }; mascot?: Record<MascotState, Shape[]> & { box: number[]; colors: Record<string, [string, string]> } }
 interface Settings {
-  name: string; icon?: string; art?: string; logo?: string; logoDark?: string; mascot?: Partial<Record<MascotState, string>>;
+  name: string; language?: string; icon?: string; art?: string; logo?: string; logoDark?: string; mascot?: Partial<Record<MascotState, string>>;
   colors?: Partial<Record<Token, [string, string]>>; tileColors?: [string, string, string][]; cover?: { colors: number; pattern: number };
 }
 

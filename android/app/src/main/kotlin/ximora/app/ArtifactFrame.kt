@@ -45,7 +45,7 @@ class ArtifactFrame(c: Context, private val baseUrl: HttpUrl, private val messag
             override fun shouldInterceptRequest(v: WebView, r: WebResourceRequest): WebResourceResponse? = when {
                 r.url.toString() == framePageUrl -> framePage()
                 "${r.url.scheme}://${r.url.authority}" == origin && r.url.path?.startsWith("/artifact/") == true -> null
-                else -> WebResourceResponse("text/plain", "utf-8", 403, "Ditutup", emptyMap(), "".byteInputStream())
+                else -> WebResourceResponse("text/plain", "utf-8", 403, "Closed", emptyMap(), "".byteInputStream())
             }
             /** The parent page never navigates. Inside the iframe, only other artifact pages are allowed. */
             override fun shouldOverrideUrlLoading(v: WebView, r: WebResourceRequest): Boolean {

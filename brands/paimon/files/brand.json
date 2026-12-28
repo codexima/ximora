@@ -1,5 +1,6 @@
 {
   "name": "PAIMON",
+  "language": "id",
   "icon": "icon.svg",
   "art": "art.json",
   "android": { "applicationId": "id.paimon.app" }

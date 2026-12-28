@@ -1,7 +1,7 @@
 {
   "name": "ximora",
   "private": true,
-  "version": "0.2.0",
+  "version": "0.3.0",
   "type": "module",
   "description": "A web client for a self-hosted Nouride: chats, projects and artifacts.",
   "scripts": {

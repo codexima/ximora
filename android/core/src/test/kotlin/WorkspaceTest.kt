@@ -19,8 +19,8 @@ class WorkspaceTest {
         n.send("halo", null, id); r.refresh(); assertEquals(1, r.contents.value.chatsIn(id).size); assertEquals(2, r.contents.value.chatsIn("warung").size)
     }
     @Test fun `a gallery across projects, and the text of its files`() = runCase { _, n, r ->
-        r.loadArtifacts(); val a = r.contents.value.artifact; assertEquals(setOf("Menu warung", "Harga", "Kosakata minggu 1"), a.map { it.title }.toSet()); assertEquals(setOf("Halaman", "Tabel", "Tulisan"), a.map { it.kind }.toSet())
-        assertTrue(n.text(a.first { it.kind == "Tulisan" }.page).text.startsWith("# Kosakata"))
+        r.loadArtifacts(); val a = r.contents.value.artifact; assertEquals(setOf("Menu warung", "Harga", "Kosakata minggu 1"), a.map { it.title }.toSet()); assertEquals(setOf("html", "table", "markdown"), a.map { it.kind }.toSet())
+        assertTrue(n.text(a.first { it.kind == "markdown" }.page).text.startsWith("# Kosakata"))
         r.loadArtifacts("korea"); assertEquals(3, r.contents.value.artifact.size)
     }
     @Test fun `the app takes its name from the server, and keeps its own when there is none`() {

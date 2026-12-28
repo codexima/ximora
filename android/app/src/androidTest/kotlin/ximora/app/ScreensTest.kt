@@ -43,13 +43,15 @@ class ScreensTest(private val theme: String) {
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
     /** Runs before the activity starts, so the app opens in the theme under test. */
     @get:Rule(order = 0) val device = object : ExternalResource() {
-        override fun before() { forgetThemeChoice(); shellCommand("cmd uimode night ${if (theme == "dark") "yes" else "no"}") }
+        override fun before() { forgetThemeChoice(); chooseLanguage("id"); shellCommand("cmd uimode night ${if (theme == "dark") "yes" else "no"}") }
         override fun after() { forgetThemeChoice(); shellCommand("settings put system font_scale 1.0"); shellCommand("cmd uimode night no") }
     }
     private fun forgetThemeChoice() {
         val c = instrumentation.targetContext; c.getSharedPreferences("appearance", Context.MODE_PRIVATE).edit().clear().commit()
         c.getSystemService(UiModeManager::class.java).setApplicationNightMode(UiModeManager.MODE_NIGHT_AUTO)
     }
+    /** The emulator is in English. Most tests read Indonesian, so that is picked first, the way a person would. */
+    private fun chooseLanguage(id: String?) { instrumentation.targetContext.getSharedPreferences("appearance", Context.MODE_PRIVATE).edit().putString("language", id).commit() }
     @get:Rule(order = 1) val app = createAndroidComposeRule<MainActivity>()
 
     /** What a machine can judge from one screen: touch targets, text cut off without an ellipsis, and content that leaves the sides of the screen. */
@@ -158,6 +160,30 @@ class ScreensTest(private val theme: String) {
         app.activityRule.scenario.recreate(); waitForDark(!dark, "after the screen is rebuilt"); tapIcon("Kembali"); tab("Obrolan"); waitForText("Beda RAM dan swap")
         tapIcon("Mode tampilan"); waitForText("Ikut HP"); tapText("Ikut HP"); waitForDark(dark, "after following the phone again")
     }
+    /** Texts and labels that the app itself put on screen in the other language. Chats, projects and pages are someone's content. */
+    private fun checkLanguage(language: String, screen: String) {
+        fun labels(n: SemanticsNode): List<String> = n.config.getOrNull(SemanticsProperties.Text).orEmpty().map { it.text } + n.config.getOrNull(SemanticsProperties.ContentDescription).orEmpty() + n.children.flatMap(::labels)
+        val words = org.json.JSONObject(instrumentation.targetContext.assets.open("id.json").use { it.readBytes().decodeToString() }); val pairs = words.keys().asSequence().map { it to words.getString(it) }.filter { (en, id) -> en != id && !Regex("^\\{(?!n\\})|^Menu ").containsMatchIn(id) }.toList()
+        fun matcher(texts: List<String>) = Regex(texts.joinToString("|") { t -> t.split(Regex("\\{\\w+\\}")).joinToString(".+") { Regex.escape(it) } }); val english = matcher(pairs.map { it.first }); val indonesian = matcher(pairs.map { it.second })
+        app.waitForIdle(); val all = app.onAllNodes(isRoot(), useUnmergedTree = true).fetchSemanticsNodes().flatMap(::labels); val (own, other) = if (language == "en") english to indonesian else indonesian to english
+        assertTrue("nothing in $language on $screen: $all", all.any(own::matches)); val wrong = all.filter { other.matches(it) && !own.matches(it) }; assertTrue("$screen in $language still shows $wrong", wrong.isEmpty())
+    }
+    /** Switches on the spot, stays after the screen is rebuilt, and every screen follows. */
+    @Test fun languageButton() {
+        waitForText("Beda RAM dan swap"); checkLanguage("id", "chats"); tapIcon("Bahasa"); waitForText("Ikut HP"); capture("40-language-menu"); tapText("English")
+        waitForText("New chat"); waitForText("days ago"); checkLanguage("en", "chats"); capture("41-english-chats"); app.activityRule.scenario.recreate(); waitForText("New chat")
+        tab("Projects"); waitForText("Warung Mbok Sri"); checkLanguage("en", "projects"); tapText("Warung Mbok Sri"); waitForText("New chat in this project"); waitForText("Menu warung"); waitForText("Kamu bantu urus"); checkLanguage("en", "project"); capture("42-english-project")
+        tapIcon("Back"); tapIcon("Create project"); waitForText("May run commands"); checkLanguage("en", "new project"); capture("43-english-new-project"); tapIcon("Back"); tab("Artifacts"); waitForText("Kosakata minggu 1"); checkLanguage("en", "gallery"); capture("44-english-gallery")
+        tab("Chats"); tapText("New chat"); waitForText("where shall we start?"); checkLanguage("en", "new chat"); capture("45-english-new-chat"); app.onAllNodes(hasText("Delete last month's log") and hasClickAction()).onFirst().performScrollTo().performClick()
+        waitForText("Wants to run a command"); waitUntilWhole("Just once"); checkLanguage("en", "approval"); capture("46-english-approval"); tapText("Just once"); waitForText("The November log is deleted"); waitForText(" step"); checkLanguage("en", "answered")
+        tapIcon("Back"); tapIcon("Connection"); waitForText("A practice server"); checkLanguage("en", "connection"); capture("47-english-connection"); tapIcon("Back"); tapIcon("Language"); waitForText("Follow phone"); tapText("Indonesia"); waitForText("Obrolan baru"); checkLanguage("id", "chats again")
+    }
+    /** Without a choice, the brand's own setting counts, and otherwise the phone's language, which is English here. */
+    @Test fun firstLanguage() {
+        chooseLanguage(null); app.activityRule.scenario.recreate(); waitForText("Beda RAM dan swap"); val indonesian = BuildConfig.FLAVOR == "paimon"
+        waitForText(if (indonesian) "Obrolan baru" else "New chat"); checkLanguage(if (indonesian) "id" else "en", "the first screen")
+        tapIcon(if (indonesian) "Bahasa" else "Language"); tapText(if (indonesian) "Ikut HP" else "Follow phone"); waitForText("New chat"); checkLanguage("en", "following the phone")
+    }
     /** Each brand is an app of its own, with its own name on the first screen. */
     @Test fun brandName() { waitForText("Beda RAM dan swap"); waitForText(app.activity.getString(R.string.app_name)); assertTrue(instrumentation.targetContext.packageName, instrumentation.targetContext.packageName == BuildConfig.APPLICATION_ID) }
     @Test fun chatArtifactAndApproval() {
@@ -189,5 +215,6 @@ class ScreensTest(private val theme: String) {
         waitForText("Beda RAM dan swap"); capture("30-large-chats"); tapText("Obrolan baru"); waitForText("Bismillah"); capture("31-large-new-chat")
         sendMessage("hapus log lama"); waitForText("rm -r logs/2026-11"); capture("32-large-approval"); tapIcon("Kembali"); tab("Proyek"); tapText("Warung Mbok Sri"); waitForText("Menu warung"); capture("33-large-project")
         tapIcon("Kembali"); tab("Artifacts"); waitForText("Kosakata minggu 1"); capture("34-large-gallery")
+        tab("Obrolan"); tapIcon("Bahasa"); tapText("English"); waitForText("New chat"); capture("35-large-english"); tapText("New chat"); waitForText("where shall we start?"); capture("36-large-english-new-chat")
     }
 }

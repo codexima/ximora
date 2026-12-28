@@ -1,5 +1,6 @@
 package ximora.app.screens
 
+import ximora.app.ui.kindName
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -43,6 +44,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import ximora.app.tr
 import ximora.app.ChatPlace
 import ximora.app.R
 import ximora.app.ui.AppButton
@@ -61,10 +63,10 @@ import ximora.core.ProjectContents
 fun ProjectList(p: Navigator) {
     val contents by p.app.workspace.contents.collectAsStateWithLifecycle()
     Column(Modifier.fillMaxSize()) {
-        TopBar("Proyek", { Spacer(Modifier.width(8.dp)) }) { AppIconButton(R.drawable.ic_add, "Bikin proyek") { p.goTo(Destination("new-project")) } }
+        TopBar(tr("Projects"), { Spacer(Modifier.width(8.dp)) }) { AppIconButton(R.drawable.ic_add, tr("Create project")) { p.goTo(Destination("new-project")) } }
         LazyColumn(Modifier.fillMaxSize().padding(horizontal = 8.dp).testTag("projects")) {
-            items(contents.projects, key = { it.id }) { x -> PickRow(x.name, listOf(x.caption, "${contents.chatsIn(x.id).size} obrolan").filter { it.isNotEmpty() }.joinToString("\n"), seed = x.id) { p.goTo(Destination.project(x.id)) } }
-            item { Column(Modifier.padding(8.dp), Arrangement.spacedBy(12.dp)) { if (contents.ready && contents.projects.isEmpty()) EmptyState("Satu proyek menampung obrolan, file, dan instruksinya sendiri."); AppButton("Bikin proyek", icon = R.drawable.ic_add) { p.goTo(Destination("new-project")) } } }
+            items(contents.projects, key = { it.id }) { x -> PickRow(x.name, listOf(x.caption, tr("{n} chats", "n" to contents.chatsIn(x.id).size)).filter { it.isNotEmpty() }.joinToString("\n"), seed = x.id) { p.goTo(Destination.project(x.id)) } }
+            item { Column(Modifier.padding(8.dp), Arrangement.spacedBy(12.dp)) { if (contents.ready && contents.projects.isEmpty()) EmptyState(tr("A project holds its own chats, files and instructions.")); AppButton(tr("Create project"), icon = R.drawable.ic_add) { p.goTo(Destination("new-project")) } } }
         }
     }
 }
@@ -82,22 +84,22 @@ fun ProjectScreen(p: Navigator, id: String) {
     LaunchedEffect(id) { p.attempt { contents = p.app.workspace.openProject(id) }; p.attempt { if (!p.app.workspace.contents.value.ready) p.app.workspace.refresh(); p.app.workspace.loadArtifacts(id) } }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { l: List<Uri> -> if (l.isNotEmpty()) { busy = true; p.attempt({ busy = false }) { val d = p.app.workspace.addFiles(id, readUploads(c, l)); contents = contents?.copy(files = d); busy = false } } }
     Column(Modifier.fillMaxSize()) {
-        TopBar(project?.name ?: "Proyek", { AppIconButton(R.drawable.ic_back, "Kembali") { p.goBack() } }, project?.caption)
+        TopBar(project?.name ?: tr("Project"), { AppIconButton(R.drawable.ic_back, tr("Back")) { p.goBack() } }, project?.caption)
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 24.dp).testTag("project-body"), Arrangement.spacedBy(18.dp)) {
             TilePattern(id, Modifier.fillMaxWidth().height(88.dp).clip(RoundedCornerShape(22.dp)), 44.dp)
-            AppButton("Obrolan baru di proyek ini", Modifier.fillMaxWidth(), main = true, icon = R.drawable.ic_compose) { p.goTo(Destination.home(id)) }
-            Section("Obrolan") { val l = workspace.chatsIn(id); if (l.isEmpty()) Text("Belum ada obrolan di sini.", color = w.muted, style = type.bodyMedium); l.forEach { s -> PickRow(s.title ?: "Obrolan baru", if (s.running) "Lagi kerja" else timeAgo(s.updatedAt), icon = R.drawable.ic_compose) { p.goTo(Destination.chat(ChatPlace.from(s))) } } }
+            AppButton(tr("New chat in this project"), Modifier.fillMaxWidth(), main = true, icon = R.drawable.ic_compose) { p.goTo(Destination.home(id)) }
+            Section(tr("Chats")) { val l = workspace.chatsIn(id); if (l.isEmpty()) Text(tr("No chats here yet."), color = w.muted, style = type.bodyMedium); l.forEach { s -> PickRow(s.title ?: tr("New chat"), if (s.running) tr("Working") else timeAgo(s.updatedAt), icon = R.drawable.ic_compose) { p.goTo(Destination.chat(ChatPlace.from(s))) } } }
             val artworks = workspace.artifact.filter { it.page.agent == id }
-            if (artworks.isNotEmpty()) Section("Artifacts") { artworks.forEach { GalleryCard(p, it, null) } }
-            Section("Instruksi", { if (draft == null && contents != null) AppButton("Ubah") { draft = contents!!.instructions } }) {
+            if (artworks.isNotEmpty()) Section(tr("Artifacts")) { artworks.forEach { GalleryCard(p, it, null) } }
+            Section(tr("Instructions"), { if (draft == null && contents != null) AppButton(tr("Edit")) { draft = contents!!.instructions } }) {
                 val u = draft
-                if (u != null) { OutlinedTextField(u, { draft = it }, Modifier.fillMaxWidth().testTag("edit-instructions").semantics { contentDescription = "Instruksi" }, minLines = 5, shape = RoundedCornerShape(16.dp)); Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { AppButton("Simpan", main = true) { p.attempt { p.app.workspace.saveInstructions(id, u, contents!!.instructions); contents = contents!!.copy(instructions = u); draft = null } }; AppButton("Batal") { draft = null } } }
-                else contents?.let { if (it.instructions.isBlank()) Text("Belum ada instruksi.", color = w.muted, style = type.bodyMedium) else RichText(it.instructions) } ?: Text("Lagi diambil…", color = w.muted)
+                if (u != null) { OutlinedTextField(u, { draft = it }, Modifier.fillMaxWidth().testTag("edit-instructions").semantics { contentDescription = tr("Instructions") }, minLines = 5, shape = RoundedCornerShape(16.dp)); Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { AppButton(tr("Save"), main = true) { p.attempt { p.app.workspace.saveInstructions(id, u, contents!!.instructions); contents = contents!!.copy(instructions = u); draft = null } }; AppButton(tr("Cancel")) { draft = null } } }
+                else contents?.let { if (it.instructions.isBlank()) Text(tr("No instructions yet."), color = w.muted, style = type.bodyMedium) else RichText(it.instructions) } ?: Text(tr("Loading…"), color = w.muted)
             }
-            Section("File", { AppButton(if (busy) "Lagi diunggah" else "Tambah", isActive = !busy, icon = R.drawable.ic_attach) { picker.launch(arrayOf("*/*")) } }) {
-                contents?.files?.let { l -> if (l.isEmpty()) Text("File yang kamu taruh di sini cuma dibaca proyek ini.", color = w.muted, style = type.bodyMedium); l.forEach { d -> Row(verticalAlignment = Alignment.CenterVertically) { AppIcon(R.drawable.ic_file, Modifier.padding(end = 0.dp), w.muted); Text(d.path + if (d.status == "unreadable") ", nggak bisa dibaca" else "", Modifier.weight(1f).padding(horizontal = 12.dp), style = type.bodyMedium); AppIconButton(R.drawable.ic_close, "Hapus ${d.path}") { p.attempt { contents = contents?.copy(files = p.app.workspace.deleteFile(id, d.path)) } } } } }
+            Section(tr("Files"), { AppButton(if (busy) tr("Uploading") else tr("Add"), isActive = !busy, icon = R.drawable.ic_attach) { picker.launch(arrayOf("*/*")) } }) {
+                contents?.files?.let { l -> if (l.isEmpty()) Text(tr("Files you put here are only read by this project."), color = w.muted, style = type.bodyMedium); l.forEach { d -> Row(verticalAlignment = Alignment.CenterVertically) { AppIcon(R.drawable.ic_file, Modifier.padding(end = 0.dp), w.muted); Text(if (d.status == "unreadable") tr("{name}, can't be read", "name" to d.path) else d.path, Modifier.weight(1f).padding(horizontal = 12.dp), style = type.bodyMedium); AppIconButton(R.drawable.ic_close, tr("Delete {name}", "name" to d.path)) { p.attempt { contents = contents?.copy(files = p.app.workspace.deleteFile(id, d.path)) } } } } }
             }
-            Section("Catatan agent") { Text(contents?.notes?.ifBlank { null } ?: "Agent bakal nulis sendiri di sini.", color = w.muted, style = type.bodyMedium); Text("Ingatan dari obrolan masih nyampur antar proyek.", color = w.muted, style = type.bodySmall) }
+            Section(tr("Agent's notes")) { Text(contents?.notes?.ifBlank { null } ?: tr("The agent writes here by itself."), color = w.muted, style = type.bodyMedium); Text(tr("Memory from chats is still mixed between projects."), color = w.muted, style = type.bodySmall) }
         }
     }
 }
@@ -106,30 +108,30 @@ fun ProjectScreen(p: Navigator, id: String) {
 fun NewProject(p: Navigator) {
     var name by rememberSaveable { mutableStateOf("") }; var about by rememberSaveable { mutableStateOf("") }; var instructions by rememberSaveable { mutableStateOf("") }; var shellCommand by rememberSaveable { mutableStateOf(false) }; var busy by remember { mutableStateOf(false) }; val w = LocalAppColors.current
     Column(Modifier.fillMaxSize()) {
-        TopBar("Proyek baru", { AppIconButton(R.drawable.ic_back, "Kembali") { p.goBack() } })
+        TopBar(tr("New project"), { AppIconButton(R.drawable.ic_back, tr("Back")) { p.goBack() } })
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(16.dp), Arrangement.spacedBy(16.dp)) {
             val shape = RoundedCornerShape(16.dp)
-            OutlinedTextField(name, { name = it.take(60) }, Modifier.fillMaxWidth().testTag("project-name"), label = { Text("Nama") }, singleLine = true, shape = shape)
-            OutlinedTextField(about, { about = it.take(150) }, Modifier.fillMaxWidth(), label = { Text("Buat apa") }, singleLine = true, shape = shape)
-            OutlinedTextField(instructions, { instructions = it }, Modifier.fillMaxWidth().testTag("project-instructions"), label = { Text("Instruksi") }, supportingText = { Text("Dibaca di tiap obrolan proyek ini.") }, minLines = 5, shape = shape)
-            Row(Modifier.fillMaxWidth().border(1.dp, w.hairline, shape).toggleable(shellCommand, role = Role.Switch) { shellCommand = it }.padding(16.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) { Column(Modifier.weight(1f)) { Text("Boleh menjalankan perintah", style = MaterialTheme.typography.titleSmall); Text("Tiap perintah tetap nanya dulu ke kamu.", color = w.muted, style = MaterialTheme.typography.bodySmall) }; Switch(shellCommand, null) }
-            AppButton(if (busy) "Lagi dibikin" else "Bikin proyek", Modifier.fillMaxWidth(), main = true, isActive = name.isNotBlank() && !busy) { busy = true; p.attempt({ busy = false }) { val id = p.app.workspace.createProject(name, about, instructions, shellCommand); p.swap(Destination.project(id)) } }
+            OutlinedTextField(name, { name = it.take(60) }, Modifier.fillMaxWidth().testTag("project-name"), label = { Text(tr("Name")) }, singleLine = true, shape = shape)
+            OutlinedTextField(about, { about = it.take(150) }, Modifier.fillMaxWidth(), label = { Text(tr("What for")) }, singleLine = true, shape = shape)
+            OutlinedTextField(instructions, { instructions = it }, Modifier.fillMaxWidth().testTag("project-instructions"), label = { Text(tr("Instructions")) }, supportingText = { Text(tr("Read in every chat of this project.")) }, minLines = 5, shape = shape)
+            Row(Modifier.fillMaxWidth().border(1.dp, w.hairline, shape).toggleable(shellCommand, role = Role.Switch) { shellCommand = it }.padding(16.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) { Column(Modifier.weight(1f)) { Text(tr("May run commands"), style = MaterialTheme.typography.titleSmall); Text(tr("Every command still asks you first."), color = w.muted, style = MaterialTheme.typography.bodySmall) }; Switch(shellCommand, null) }
+            AppButton(if (busy) tr("Creating…") else tr("Create project"), Modifier.fillMaxWidth(), main = true, isActive = name.isNotBlank() && !busy) { busy = true; p.attempt({ busy = false }) { val id = p.app.workspace.createProject(name, about, instructions, shellCommand); p.swap(Destination.project(id)) } }
         }
     }
 }
 
 @Composable
-fun GalleryCard(p: Navigator, a: ArtifactCard, project: String?) = PickRow(a.title, listOfNotNull(a.kind, project).joinToString(", "), seed = p.app.workspace.tileSeed(a.page.agent), sketchOf = a.kind) { p.goTo(Destination.artifact(a.page, a.title)) }
+fun GalleryCard(p: Navigator, a: ArtifactCard, project: String?) = PickRow(a.title, listOfNotNull(kindName(a.kind, a.pages), project).joinToString(", "), seed = p.app.workspace.tileSeed(a.page.agent), sketchOf = a.kind) { p.goTo(Destination.artifact(a.page, a.title)) }
 
 @Composable
 fun Gallery(p: Navigator) {
     val workspace by p.app.workspace.contents.collectAsStateWithLifecycle(); var ready by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { p.attempt({ ready = true }) { if (!p.app.workspace.contents.value.ready) p.app.workspace.refresh(); p.app.workspace.loadArtifacts(); ready = true } }
     Column(Modifier.fillMaxSize()) {
-        TopBar("Artifacts", { Spacer(Modifier.width(8.dp)) })
+        TopBar(tr("Artifacts"), { Spacer(Modifier.width(8.dp)) })
         LazyColumn(Modifier.fillMaxSize().padding(horizontal = 8.dp).testTag("gallery")) {
             items(workspace.artifact, key = { it.page.id }) { GalleryCard(p, it, workspace.projectName(it.page.agent)) }
-            if (workspace.artifact.isEmpty()) item { if (ready) EmptyState("Belum ada artifact. Minta agent bikin sesuatu di obrolan, nanti kumpul di sini.") else Text("Lagi diambil…", Modifier.padding(8.dp), color = LocalAppColors.current.muted) }
+            if (workspace.artifact.isEmpty()) item { if (ready) EmptyState(tr("No artifacts yet. Ask the agent to make something in a chat, and it will show up here.")) else Text(tr("Loading…"), Modifier.padding(8.dp), color = LocalAppColors.current.muted) }
         }
     }
 }

@@ -27,7 +27,7 @@ android {
     if (keystore != null) signingConfigs.getByName("debug") { storeFile = file(keystore); storePassword = System.getenv("APP_KEYSTORE_PASSWORD"); keyAlias = System.getenv("APP_KEY_ALIAS"); keyPassword = System.getenv("APP_KEYSTORE_PASSWORD") }
     buildFeatures { compose = true; buildConfig = true; resValues = true }
     compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
-    sourceSets.named("main") { assets.directories += listOf("../../shared/frame", "../../shared/art") }
+    sourceSets.named("main") { assets.directories += listOf("../../shared/frame", "../../shared/art", "../../shared/words") }
     brands.forEach { brand ->
         sourceSets.named(brand.name) {
             assets.directories += "$brand/files"

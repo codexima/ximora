@@ -3,6 +3,7 @@
  * History (`/sessions/:id/turns`) and the live stream (`/events/stream`) go through the same `stepsOf`, so a reload
  * doesn't change what was already visible.
  */
+import { tell } from "../words.ts";
 import type { Approval, Step, Turn } from "./types";
 import type { Row, WireApproval, WireStep, WireTurn } from "./wire";
 
@@ -109,6 +110,6 @@ export class Live {
 export function approvalOf(a: WireApproval): Approval {
   const p = a.preview;
   const what = p?.kind === "command" ? p.command : p?.hunk ? p.hunk.map((h) => `${h.sign} ${h.text}`).join("\n") : p?.path ?? p?.json;
-  const verb = { command: "Mau menjalankan perintah", new_file: "Mau bikin file baru", overwrite: "Mau menimpa file", edit: `Mau mengubah ${p?.path ?? "file"}` }[p?.kind ?? ""];
-  return { id: a.id, title: verb ?? `Mau memakai ${a.tool}`, command: [what, a.reason].filter(Boolean).join("\n\n"), grantable: a.grantable !== false };
+  const verb = { command: tell("Wants to run a command"), new_file: tell("Wants to create a new file"), overwrite: tell("Wants to overwrite a file"), edit: p?.path ? tell("Wants to change {path}", { path: p.path }) : tell("Wants to change a file") }[p?.kind ?? ""];
+  return { id: a.id, title: verb ?? tell("Wants to use {tool}", { tool: a.tool }), command: [what, a.reason].filter(Boolean).join("\n\n"), grantable: a.grantable !== false };
 }

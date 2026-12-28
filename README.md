@@ -12,9 +12,9 @@ Everything here has only been tested against a fake server. Nothing has been con
 - `web/`: the web client, built with Preact into static files.
 - `brands/`: one folder per copy of the app. `ximora/` is the default.
 - `vps/`: example settings for the file server and the tunnel, without secrets.
-- `shared/`: what both clients use. `colors.json` is the default palette, `draw.mjs` holds every drawing, `cases/` holds sample Nouride events with their expected results, and `frame/frame.html` is the only page that hosts artifacts inside the app.
+- `shared/`: what both clients use. `colors.json` is the default palette, `draw.mjs` holds every drawing, `words/` holds the translations, `cases/` holds sample Nouride events with their expected results, and `frame/frame.html` is the only page that hosts artifacts inside the app.
 
-The interface is in Indonesian. Nouride's main agent is always shown as "agent utama", never by its own name, so the app and the agent don't get mixed up.
+The interface speaks Indonesian and English, and can follow the phone or the browser: the button with the two letters switches it at once. See [Languages](#languages). Nouride's main agent is always shown as "the main agent", never by its own name, so the app and the agent don't get mixed up.
 
 ## Your own name and logo
 
@@ -43,6 +43,14 @@ The name shown inside the app follows the web client's `brand.json` once the ser
 
 `brands/paimon/` is a real second copy, and a good example to start from. PAIMON stands for Personal Assistant with Intelligent Memory and Orchestrated Networks. Please use your own name and drawings for yours.
 
+## Languages
+
+The English text in the code is the key, and `shared/words/id.json` holds the Indonesian one for both clients. `shared/words/one.json` holds the English singulars. `node shared/check.mjs` fails when a text on either side has no translation, or when a translation is no longer used.
+
+A brand chooses the language it starts in with `language` in its `brand.json`. What stays as it is: what the agent writes, the names of its steps, and Nouride's own error messages. The agent answers in whatever language you write in.
+
+To add a language: copy `id.json`, translate the right-hand side, then list it in `web/src/words.ts` and in `LanguageChoice.kt`.
+
 ## Installing the app on a phone
 
 Open the **Actions** tab, pick the latest green **Android** run, and download the APK under Artifacts: one for each brand. Android will ask for permission to install apps from the browser. Two brands can be installed side by side, because their application ids differ.
@@ -54,7 +62,7 @@ Without a fixed key, every build is signed with a new debug key, so the old vers
 ```bash
 cd android && ./gradlew :core:test :app:assembleXimoraDebug   # needs JDK 21 and the Android SDK
 cd web && npm ci && npm test && npm run build:nouride
-node shared/check.mjs                                         # same colors and drawings everywhere, and every brand complete
+node shared/check.mjs                                         # same colors, drawings and words everywhere, and every brand complete
 ```
 
 The emulator tests (`ScreensTest.kt`) run when a commit message contains `[screens]`, or from the **Run workflow** button, because they take the longest.

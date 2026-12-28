@@ -32,7 +32,7 @@ class ReducerTest {
     @Test fun `an approval shows its whole command`() {
         assertEquals("rm x", toolApprovalOf(WireApproval("1", "exec", preview = WirePreview("command", command = "rm x"))).contents)
         val u = toolApprovalOf(WireApproval("1", "edit", reason = "biar rapi", preview = WirePreview("edit", path = "a", hunk = listOf(WireHunk("-", "b"), WireHunk("+", "c")))))
-        assertEquals("- b\n+ c\n\nbiar rapi", u.contents); assertEquals("Mau mengubah a", u.title); assertFalse(toolApprovalOf(WireApproval("1", "x", grantable = false)).canAllowAlways)
+        assertEquals("- b\n+ c\n\nbiar rapi", u.contents); assertEquals(said("Wants to change {path}", "path" to "a"), u.title); assertFalse(toolApprovalOf(WireApproval("1", "x", grantable = false)).canAllowAlways)
     }
     @Test fun `a table with commas and quotes`() = assertEquals(listOf(listOf("item", "total"), listOf("Soto, ayam", "17"), listOf("6\" pipa", "")), parseCsv("item,total\r\n\"Soto, ayam\",17\n\"6\"\" pipa\",\n"))
     @Test fun `ids for new projects`() {

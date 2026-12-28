@@ -14,6 +14,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import ximora.app.tr
 import ximora.app.R
 import ximora.app.ThemeChoice
 import ximora.app.ui.AppIcon
@@ -25,9 +26,9 @@ import ximora.app.ui.LocalAppColors
 fun ThemeButton() {
     val activity = LocalActivity.current ?: return; var expanded by remember { mutableStateOf(false) }; var choice by remember { mutableStateOf(ThemeChoice.read(activity)) }
     Box {
-        AppIconButton(if (isSystemInDarkTheme()) R.drawable.ic_dark else R.drawable.ic_light, "Mode tampilan") { expanded = true }
+        AppIconButton(if (isSystemInDarkTheme()) R.drawable.ic_dark else R.drawable.ic_light, tr("Appearance")) { expanded = true }
         DropdownMenu(expanded, { expanded = false }, containerColor = LocalAppColors.current.raised) {
-            listOf(Triple(ThemeChoice.Light, "Terang", R.drawable.ic_light), Triple(ThemeChoice.Dark, "Gelap", R.drawable.ic_dark), Triple(ThemeChoice.Phone, "Ikut HP", R.drawable.ic_phone)).forEach { (option, name, icon) ->
+            listOf(Triple(ThemeChoice.Light, tr("Light"), R.drawable.ic_light), Triple(ThemeChoice.Dark, tr("Dark"), R.drawable.ic_dark), Triple(ThemeChoice.Phone, tr("Follow phone"), R.drawable.ic_phone)).forEach { (option, name, icon) ->
                 DropdownMenuItem({ Text(name) }, { expanded = false; choice = option; option.apply(activity) }, Modifier.semantics { selected = choice == option }, { AppIcon(icon) }, { if (choice == option) AppIcon(R.drawable.ic_check) })
             }
         }

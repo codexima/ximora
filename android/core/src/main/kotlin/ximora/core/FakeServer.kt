@@ -78,26 +78,26 @@ class FakeServer(private val pause: Long = 35, withSamples: Boolean = false, pri
         fun say(text: String) { for (p in text.chunked(6)) { if (t.stopped) return; val from = t.replyText.length; t.replyText += p; record(t, "reply") { put("from", from); put("text", p) }; Thread.sleep(pause) } }
         t.session.isRunning = true
         record(t, "turn") { put("phase", "start"); put("prompt", t.asked); put("messageId", t.messageId); put("senderId", "u1") }
-        val asked = t.asked.lowercase(); val probe = "uji" in asked; val agent = t.session.agent
+        val asked = t.asked.lowercase(); val probe = "uji" in asked; val english = Regex("\\b(make|delete|pick|the|what|how)\\b").containsMatchIn(asked); val agent = t.session.agent
         when {
-            probe || Regex("artifact|kalkulator|halaman").containsMatchIn(asked) -> {
+            probe || Regex("artifact|kalkulator|calculator|halaman").containsMatchIn(asked) -> {
                 val name = if (probe) "uji" else "patungan"
                 addStep(t, "tool") { put("text", "write artifacts/$name/index.html"); put("callId", "c1"); put("name", "write") }
                 for (sizeKb in listOf("0.8", "2.1", "3.4")) { broadcast("event: thinking\ndata: ${buildJsonObject { put("turnId", t.id); put("text", "generating · $sizeKb KB") }}\n\n"); Thread.sleep(pause * 6) }
                 artworks["$agent artifacts/$name/index.html"] = ""
                 addStep(t, "tool_done") { put("text", "3.4 KB"); put("callId", "c1"); put("name", "write"); put("error", false); put("outcome", "ok"); put("page", "/artifacts/$agent/artifacts/$name/index.html") }
-                say(if (probe) "Halaman ujinya jadi. Buka kartunya buat lihat hasil tesnya." else "Kalkulator patungannya jadi. Buka kartunya, lalu ganti angkanya.")
+                say(if (probe) "Halaman ujinya jadi. Buka kartunya buat lihat hasil tesnya." else if (english) "The bill calculator is ready. Open the card, then change the numbers." else "Kalkulator patungannya jadi. Buka kartunya, lalu ganti angkanya.")
             }
-            "hapus" in asked -> {
+            "hapus" in asked || "delete" in asked -> {
                 addStep(t, "tool") { put("text", "exec rm log"); put("callId", "c1"); put("name", "exec") }
                 val i = PendingApproval("ap${approvals.size + 1}", "rm -r logs/2026-11").also { approvals[it.id] = it }
                 addStep(t, "waiting") { put("text", "menunggu izin"); put("callId", "c1"); put("name", "exec"); put("approvalId", i.id) }
                 var d: String? = null; while (d == null && !t.stopped && alive) d = i.decision.poll(50, java.util.concurrent.TimeUnit.MILLISECONDS)
                 val denied = d == null || d == "deny"
                 addStep(t, "tool_done") { put("text", if (denied) "ditolak" else "selesai"); put("callId", "c1"); put("name", "exec"); put("error", denied); put("outcome", if (denied) "failed" else "ok") }
-                say(if (denied) "Oke, nggak jadi dihapus." else "Log bulan November sudah dihapus.")
+                say(if (english) { if (denied) "Okay, nothing was deleted." else "The November log is deleted." } else if (denied) "Oke, nggak jadi dihapus." else "Log bulan November sudah dihapus.")
             }
-            "pilih" in asked -> { say("Mau yang mana?"); t.choices = listOf("Yang ringkas", "Yang lengkap") }
+            "pilih" in asked || "pick" in asked -> { say(if (english) "Which one?" else "Mau yang mana?"); t.choices = if (english) listOf("The short one", "The full one") else listOf("Yang ringkas", "Yang lengkap") }
             else -> say((if (t.attachments.isEmpty()) "" else "File ${t.attachments.joinToString()} sudah masuk. ") + "Ini jawaban dari server tiruan di HP-mu, belum dari Nouride. Kamu tadi nulis: \"${t.asked}\". Coba minta kalkulator, nanti muncul artifact yang bisa dibuka.")
         }
         t.status = if (t.stopped) "cancelled" else "done"; t.session.isRunning = false; t.session.changedAt = System.currentTimeMillis()

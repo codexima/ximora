@@ -51,7 +51,7 @@ main{display:flex;flex-direction:column;height:100%;overflow:hidden;position:rel
 /* sidebar */
 .side{background:var(--side);color:var(--side-ink);display:flex;flex-direction:column;height:100%;padding:max(8px,env(safe-area-inset-top)) 10px max(10px,env(safe-area-inset-bottom));gap:2px}
 .side small,.side .chats>p,.side h2{color:var(--side-mute)}
-.brand{display:flex;align-items:center;gap:10px;padding:2px 0 8px 8px}.brand b{flex:1;font-size:19px;letter-spacing:-.02em}
+.brand{display:flex;align-items:center;gap:10px;padding:2px 0 8px 8px}.brand>b{flex:1;font-size:19px;letter-spacing:-.02em}.brand .menu{min-width:190px}
 .new,.nav{display:flex;align-items:center;gap:12px;min-height:44px;padding:0 12px;border-radius:12px;font-weight:600;font-size:15px;width:100%}.new{background:var(--pop);color:var(--on-pop);margin-bottom:6px}.nav[aria-current]{background:var(--side-hit)}
 .find{display:flex;align-items:center;gap:10px;background:var(--side-hit);border-radius:12px;padding:0 12px;margin:8px 0 4px}.find input{flex:1;background:none;border:0;outline:0;height:42px;width:100%}.find:focus-within{outline:2px solid var(--pop)}.find input::placeholder{color:var(--side-mute)}.find input::-webkit-search-cancel-button{display:none}.find button{width:28px;height:42px;display:grid;place-items:center}
 .chats{flex:1;overflow-y:auto;margin-inline:-4px;padding-inline:4px;scrollbar-width:thin;scrollbar-color:var(--side-hit) transparent}.chats h2{font-size:13px;font-weight:500;padding:14px 12px 4px}.chats>p{padding:16px 12px}
