@@ -18,7 +18,7 @@ import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isSelectable
-import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithTag
@@ -52,6 +52,7 @@ class ScreensTest(private val theme: String) {
     }
     /** The emulator is in English. Most tests read Indonesian, so that is picked first, the way a person would. */
     private fun chooseLanguage(id: String?) { instrumentation.targetContext.getSharedPreferences("appearance", Context.MODE_PRIVATE).edit().putString("language", id).commit() }
+    /** The v2 rule keeps the app's coroutines on the main thread, as on a real phone. The first one ran them on whichever thread woke them, so a chat row could redraw in the middle of a layout. */
     @get:Rule(order = 1) val app = createAndroidComposeRule<MainActivity>()
 
     /** What a machine can judge from one screen: touch targets, text cut off without an ellipsis, and content that leaves the sides of the screen. */
@@ -149,13 +150,13 @@ class ScreensTest(private val theme: String) {
     private fun tab(name: String) { app.waitUntilAtLeastOneExists(hasText(name) and isSelectable(), 10_000); app.onNode(hasText(name) and isSelectable()).performClick() }
 
     private fun isDark(): Boolean { val picture = screenshot(); return luminance(backgroundOf(picture.region(Rect(0f, 0f, picture.width.toFloat(), picture.height.toFloat()))!!)) < .2 }
-    private fun waitForDark(dark: Boolean, step: String) { var tries = 0; while (isDark() != dark && tries++ < 10) Thread.sleep(700); assertTrue("$theme, $step: dark should be $dark, in front: $lastFront", isDark() == dark) }
+    private fun waitForDark(dark: Boolean, step: String) { var tries = 0; while ({ app.waitForIdle(); isDark() }() != dark && tries++ < 10) Thread.sleep(700); assertTrue("$theme, $step: dark should be $dark, in front: $lastFront", isDark() == dark) }
     @Test fun themeFollowsThePhone() { waitForText("Beda RAM dan swap"); waitForDark(theme == "dark", "at start") }
     /** Picks the opposite of the phone's theme, then goes back to following the phone. */
     @Test fun themeButton() {
         val dark = theme == "dark"; waitForText("Beda RAM dan swap"); tapIcon("Mode tampilan"); waitForText("Ikut HP"); capture("16-theme-menu")
         tapText(if (dark) "Terang" else "Gelap"); waitForDark(!dark, "after choosing"); waitForText("Beda RAM dan swap"); capture("16-other-theme")
-        tab("Artifacts"); waitForText("Menu warung"); capture("16-other-theme-gallery"); tapText("Menu warung"); app.waitUntilDoesNotExist(hasText("halamannya", substring = true, ignoreCase = true), 30_000); Thread.sleep(3000); checkArtifactPage(!dark)
+        tab("Artifacts"); waitForText("Menu warung"); capture("16-other-theme-gallery"); tapText("Menu warung"); app.waitUntilDoesNotExist(hasText("halamannya", substring = true, ignoreCase = true), 30_000); Thread.sleep(3000); app.waitForIdle(); checkArtifactPage(!dark)
         val saved = File(instrumentation.targetContext.dataDir, "shared_prefs/appearance.xml").readText(); assertTrue("on disk: $saved", (if (dark) "Light" else "Dark") in saved)
         app.activityRule.scenario.recreate(); waitForDark(!dark, "after the screen is rebuilt"); tapIcon("Kembali"); tab("Obrolan"); waitForText("Beda RAM dan swap")
         tapIcon("Mode tampilan"); waitForText("Ikut HP"); tapText("Ikut HP"); waitForDark(dark, "after following the phone again")
@@ -192,7 +193,7 @@ class ScreensTest(private val theme: String) {
     @Test fun chatArtifactAndApproval() {
         waitForText("Beda RAM dan swap"); capture("01-chats"); tapText("Obrolan baru"); waitForText("Bismillah"); capture("02-new-chat")
         sendMessage("tolong bikin kalkulator"); waitForText("Kalkulator patungannya jadi"); capture("03-chat"); tapText("langkah"); capture("03-steps")
-        tapText("Patungan"); app.waitUntilDoesNotExist(hasText("halamannya", substring = true, ignoreCase = true), 30_000); Thread.sleep(3000); capture("04-artifact"); checkArtifactPage(); tapIcon("Kembali"); waitForText("Kalkulator patungannya jadi")
+        tapText("Patungan"); app.waitUntilDoesNotExist(hasText("halamannya", substring = true, ignoreCase = true), 30_000); Thread.sleep(3000); app.waitForIdle(); capture("04-artifact"); checkArtifactPage(); tapIcon("Kembali"); waitForText("Kalkulator patungannya jadi")
         sendMessage("hapus log lama"); waitForText("rm -r logs/2026-11"); waitUntilWhole("Sekali ini"); capture("05-approval"); tapText("Sekali ini"); waitForText("sudah dihapus"); capture("06-approval-answered")
         tapIcon("Kembali"); waitForText("Beda RAM dan swap"); app.onNodeWithTag("search").performTextInput("swap"); app.waitUntilDoesNotExist(hasText("Kosakata minggu pertama"), 10_000); capture("07-search")
     }
