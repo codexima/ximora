@@ -39,7 +39,7 @@ import java.io.File
 @OptIn(ExperimentalTestApi::class)
 @RunWith(Parameterized::class)
 class ScreensTest(private val theme: String) {
-    companion object { @JvmStatic @Parameterized.Parameters(name = "{0}") fun themes() = listOf("light", "dark") }
+    companion object { @JvmStatic @Parameterized.Parameters(name = "{0}") fun themes() = listOf("light", "dark"); private const val STARTER = "Delete last month's log" }
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
     /** Runs before the activity starts, so the app opens in the theme under test. */
     @get:Rule(order = 0) val device = object : ExternalResource() {
@@ -167,7 +167,9 @@ class ScreensTest(private val theme: String) {
         fun matcher(texts: List<String>) = Regex(texts.joinToString("|") { t -> t.split(Regex("\\{\\w+\\}")).joinToString(".+") { Regex.escape(it) } })
         val english = matcher(pairs.map { it.first }); val indonesian = matcher(pairs.map { it.second })
         app.waitForIdle(); val all = app.onAllNodes(isRoot(), useUnmergedTree = true).fetchSemanticsNodes().flatMap(::labels); val (own, other) = if (language == "en") english to indonesian else indonesian to english
-        assertTrue("nothing in $language on $screen: $all", all.any(own::matches)); val wrong = all.filter { other.matches(it) && !own.matches(it) }; assertTrue("$screen in $language still shows $wrong", wrong.isEmpty())
+        assertTrue("nothing in $language on $screen: $all", all.any(own::matches))
+        // Sent as a message, the starter names its chat. From then on it is the person's own words, on every screen but the one that offers it.
+        val wrong = all.filter { other.matches(it) && !own.matches(it) && (it != STARTER || screen == "new chat") }; assertTrue("$screen in $language still shows $wrong", wrong.isEmpty())
     }
     /** Switches on the spot, stays after the screen is rebuilt, and every screen follows. */
     @Test fun languageButton() {
@@ -175,7 +177,7 @@ class ScreensTest(private val theme: String) {
         waitForText("New chat"); waitForText("days ago"); checkLanguage("en", "chats"); capture("41-english-chats"); app.activityRule.scenario.recreate(); waitForText("New chat")
         tab("Projects"); waitForText("Warung Mbok Sri"); checkLanguage("en", "projects"); tapText("Warung Mbok Sri"); waitForText("New chat in this project"); waitForText("Menu warung"); waitForText("Kamu bantu urus"); checkLanguage("en", "project"); capture("42-english-project")
         tapIcon("Back"); tapIcon("Create project"); waitForText("May run commands"); checkLanguage("en", "new project"); capture("43-english-new-project"); tapIcon("Back"); tab("Artifacts"); waitForText("Kosakata minggu 1"); checkLanguage("en", "gallery"); capture("44-english-gallery")
-        tab("Chats"); tapText("New chat"); waitForText("where shall we start?"); checkLanguage("en", "new chat"); capture("45-english-new-chat"); app.onAllNodes(hasText("Delete last month's log") and hasClickAction()).onFirst().performScrollTo().performClick()
+        tab("Chats"); tapText("New chat"); waitForText("where shall we start?"); checkLanguage("en", "new chat"); capture("45-english-new-chat"); app.onAllNodes(hasText(STARTER) and hasClickAction()).onFirst().performScrollTo().performClick()
         waitForText("Wants to run a command"); waitUntilWhole("Just once"); checkLanguage("en", "approval"); capture("46-english-approval"); tapText("Just once"); waitForText("The November log is deleted"); waitForText(" step"); checkLanguage("en", "answered")
         tapIcon("Back"); tapIcon("Connection"); waitForText("A practice server"); checkLanguage("en", "connection"); capture("47-english-connection"); tapIcon("Back"); tapIcon("Language"); waitForText("Follow phone"); tapText("Indonesia"); waitForText("Obrolan baru"); checkLanguage("id", "chats again")
     }
