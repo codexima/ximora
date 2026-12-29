@@ -1,0 +1,72 @@
+name: Packages
+
+# The signed APKs, one for each brand, and the web package. This is the only workflow that names
+# the signing secrets. It never runs for a pull request.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: packages-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  web:
+    if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/dev'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults: { run: { working-directory: web } }
+    steps:
+      - uses: actions/checkout@v6
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@v6
+        with: { node-version: 22, cache: npm, cache-dependency-path: web/package-lock.json }
+      - run: npm ci
+      - run: npm test
+      - run: npm run build:nouride
+      - run: node ../shared/check.mjs
+      - uses: actions/upload-artifact@v7
+        with: { name: ximora-web, path: web/dist-nouride, retention-days: 90 }
+
+  apks:
+    if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/dev'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults: { run: { working-directory: android } }
+    steps:
+      # The full history: the version number is the number of commits.
+      - uses: actions/checkout@v6
+        with: { fetch-depth: 0, persist-credentials: false }
+      - uses: actions/setup-java@v5
+        with: { distribution: temurin, java-version: "21", cache: gradle }
+      - name: Fixed signing key, if the secrets exist
+        env:
+          KEYSTORE: ${{ secrets.APP_KEYSTORE_B64 }}
+        run: |
+          if [ -z "$KEYSTORE" ]; then echo "Using a one-off debug key."; exit 0; fi
+          printf %s "$KEYSTORE" | base64 -d > "$RUNNER_TEMP/keystore"
+          echo "APP_KEYSTORE=$RUNNER_TEMP/keystore" >> "$GITHUB_ENV"
+      - run: node ../shared/check.mjs
+      - run: ./gradlew :core:test :app:assembleDebug :app:lintXimoraDebug --continue
+        env:
+          APP_KEYSTORE_PASSWORD: ${{ secrets.APP_KEYSTORE_PASSWORD }}
+          APP_KEY_ALIAS: ${{ secrets.APP_KEY_ALIAS }}
+      # One APK for each folder in brands/.
+      - name: Name the files
+        run: |
+          number=$(git rev-list --count HEAD)
+          echo "VERSION=0.2.$number" >> "$GITHUB_ENV"
+          mkdir "$RUNNER_TEMP/apks"
+          for f in app/build/outputs/apk/*/debug/*.apk; do b=$(basename "$(dirname "$(dirname "$f")")"); mv "$f" "$RUNNER_TEMP/apks/$b-0.2.$number.apk"; done
+          ls -l "$RUNNER_TEMP/apks"
+      - uses: actions/upload-artifact@v7
+        with: { path: "${{ runner.temp }}/apks/ximora-${{ env.VERSION }}.apk", archive: false, retention-days: 90 }
+      - uses: actions/upload-artifact@v7
+        with: { path: "${{ runner.temp }}/apks/paimon-${{ env.VERSION }}.apk", archive: false, retention-days: 90 }
+      - if: failure()
+        uses: actions/upload-artifact@v7
+        with: { name: reports, path: "android/**/build/reports/**", retention-days: 7 }

@@ -1,0 +1,178 @@
+name: Checks
+
+# Every check of the repo. It runs code from pull requests of strangers too, so it reads only,
+# has no secrets and never uses pull_request_target. Names from a pull request reach a script through env.
+on:
+  pull_request:
+    branches: [dev, main]
+  push:
+    branches: [dev, main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# A new push to a pull request stops its older run. Every other run finishes.
+concurrency:
+  group: checks-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+
+jobs:
+  changes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      web: ${{ steps.sides.outputs.web }}
+      android: ${{ steps.sides.outputs.android }}
+      screens: ${{ steps.sides.outputs.screens }}
+    steps:
+      - uses: actions/checkout@v6
+        with: { fetch-depth: 0, persist-credentials: false }
+      - id: sides
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE: ${{ github.base_ref }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          web=true android=true screens=false
+          if [ "$EVENT" = pull_request ]; then
+            changed=$(git diff --name-only --no-renames "origin/$BASE...HEAD")
+            grep -qE '^(web|shared|brands|\.github/workflows)/' <<< "$changed" || web=false
+            grep -qE '^(android|shared|brands|\.github/workflows)/' <<< "$changed" || android=false
+            message=$(git log -1 --format=%B "$HEAD_SHA")
+            if [[ "$message" == *"[screens]"* ]]; then screens=true; fi
+          fi
+          if [ "$EVENT" = workflow_dispatch ]; then screens=true; fi
+          printf 'web=%s\nandroid=%s\nscreens=%s\n' "$web" "$android" "$screens" | tee -a "$GITHUB_OUTPUT"
+
+  contract:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v6
+        with: { fetch-depth: 0, persist-credentials: false }
+      - uses: actions/setup-node@v6
+        with: { node-version: 22 }
+      - run: node shared/check.mjs
+      - name: Boundaries
+        env:
+          BASE: ${{ github.base_ref }}
+          BRANCH: ${{ github.head_ref }}
+        run: |
+          if [ -n "$BASE" ]; then python3 tools/check_boundaries.py --base "origin/$BASE" --branch="$BRANCH"
+          else python3 tools/check_boundaries.py; fi
+
+  web:
+    needs: changes
+    if: needs.changes.outputs.web == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults: { run: { working-directory: web } }
+    steps:
+      - uses: actions/checkout@v6
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@v6
+        with: { node-version: 22, cache: npm, cache-dependency-path: "web/package-lock.json\nweb/test/e2e/package-lock.json" }
+      - run: npm ci
+      - run: npm test
+      - run: npm run build:nouride
+      - name: Browser scenarios
+        run: |
+          (cd test/e2e && npm ci)
+          mkdir -p "$RUNNER_TEMP/pictures"
+          node test/e2e/run.mjs "$RUNNER_TEMP/pictures"
+      - name: Three brands in the browser
+        if: success() || failure()
+        run: node test/e2e/brand.mjs "$RUNNER_TEMP/pictures"
+      - if: failure()
+        uses: actions/upload-artifact@v7
+        with: { name: web-pictures, path: "${{ runner.temp }}/pictures", retention-days: 7, if-no-files-found: ignore }
+
+  android:
+    needs: changes
+    if: needs.changes.outputs.android == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults: { run: { working-directory: android } }
+    steps:
+      # The full history: the version number is the number of commits.
+      - uses: actions/checkout@v6
+        with: { fetch-depth: 0, persist-credentials: false }
+      - uses: actions/setup-java@v5
+        with: { distribution: temurin, java-version: "21", cache: gradle }
+      - run: ./gradlew :core:test :app:assembleDebug :app:lintXimoraDebug --continue
+      - name: Each APK carries the number of commits
+        run: |
+          python3 - "$(git rev-list --count HEAD)" <<'EOF'
+          import json, pathlib, sys
+          found = sorted(pathlib.Path("app/build/outputs/apk").glob("*/debug/output-metadata.json"))
+          assert len(found) >= 2, f"expected an APK for each brand, found {len(found)}"
+          for file in found:
+              for apk in json.loads(file.read_text())["elements"]:
+                  print(file.parts[-3], apk["versionCode"], apk["versionName"])
+                  assert apk["versionCode"] == int(sys.argv[1]), f"{file.parts[-3]}: not {sys.argv[1]}"
+          EOF
+      - if: failure()
+        uses: actions/upload-artifact@v7
+        with: { name: android-reports, path: "android/**/build/reports/**", retention-days: 7 }
+
+  # Emulator tests take the longest, so they run only when asked: [screens] in the newest commit message
+  # of a pull request, or the Run workflow button.
+  screens:
+    needs: changes
+    if: needs.changes.outputs.screens == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    defaults: { run: { working-directory: android } }
+    steps:
+      - uses: actions/checkout@v6
+        with: { fetch-depth: 0, persist-credentials: false }
+      - uses: actions/setup-java@v5
+        with: { distribution: temurin, java-version: "21", cache: gradle }
+      - name: Emulator
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+          # The emulator wants 7 GB free. What is removed here ships with the disposable GitHub machine and is not used.
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/.ghcup /usr/local/share/powershell /usr/share/swift; df -h / | tail -1
+          # avdmanager and the emulator may pick different folders, so the folder is named.
+          export ANDROID_AVD_HOME="$HOME/.android/avd"; mkdir -p "$ANDROID_AVD_HOME"
+          export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools:$PATH"
+          IMAGE="system-images;android-36;google_apis;x86_64"
+          yes 2>/dev/null | sdkmanager --install "$IMAGE" emulator platform-tools > /dev/null
+          echo no | avdmanager create avd -n phone -k "$IMAGE" -d pixel_7
+          nohup emulator -avd phone -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none > "$RUNNER_TEMP/emulator.log" 2>&1 &
+          for i in $(seq 1 120); do
+            [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ] && break
+            if [ "$i" = 120 ] || ! kill -0 $!; then echo "Emulator did not start:"; df -h / | tail -1; tail -40 "$RUNNER_TEMP/emulator.log"; exit 1; fi
+            sleep 5
+          done
+          for s in window_animation_scale transition_animation_scale animator_duration_scale; do adb shell settings put global $s 0; done
+          # A slow machine can make the system itself look stuck. Its dialog would cover the app in every screenshot.
+          adb shell settings put global hide_error_dialogs 1
+      - run: ./gradlew :app:connectedXimoraDebugAndroidTest
+      - run: ./gradlew :app:connectedPaimonDebugAndroidTest
+        if: success() || failure()
+      - name: Result of each test
+        if: always()
+        run: find app/build/outputs/androidTest-results -name '*.xml' -exec cat {} + | grep -E '<testcase|<failure|^(java|kotlin|androidx|org.junit)|at (ximora|androidx\.compose\.(foundation|material3))' | cut -c1-900 || true
+      - name: Contrast on each screen
+        if: always()
+        run: '"$ANDROID_HOME/platform-tools/adb" logcat -d -v raw -s screens:I || true'
+      - if: always()
+        uses: actions/upload-artifact@v7
+        with: { name: screens, path: "android/app/build/outputs/connected_android_test_additional_output/**\nandroid/app/build/reports/androidTests/**", retention-days: 14 }
+
+  # The one check to require on GitHub. It always answers, also when a side was skipped.
+  all-checks:
+    needs: [changes, contract, web, android, screens]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: No job failed or was cancelled
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "$RESULTS"
+          [[ "$RESULTS" != *failure* && "$RESULTS" != *cancelled* ]]
