@@ -7,12 +7,27 @@ plugins { id("com.android.application"); id("org.jetbrains.kotlin.plugin.compose
 val brands = rootDir.resolve("../brands").listFiles()!!.filter { it.resolve("files/brand.json").isFile }.sortedBy { it.name }
 @Suppress("UNCHECKED_CAST") fun settingsOf(brand: File) = JsonSlurper().parse(brand.resolve("files/brand.json")) as Map<String, Any>
 
+// The version number is the number of commits, so a later build installs over an earlier one, wherever it was built.
+// Without git or the full history the build stops: a number that is too low is refused by the phone.
+fun git(vararg arguments: String): String {
+    val (code, output, error) = try {
+        val run = providers.exec { workingDir = rootDir; commandLine("git", *arguments); isIgnoreExitValue = true }
+        Triple(run.result.get().exitValue, run.standardOutput.asText.get().trim(), run.standardError.asText.get().trim())
+    } catch (e: Exception) {
+        throw GradleException("The version number needs git, and git did not start.", e)
+    }
+    if (code != 0) throw GradleException("The version number needs git, and \"git ${arguments.joinToString(" ")}\" failed: $error")
+    return output
+}
+if (git("rev-parse", "--is-shallow-repository") != "false") throw GradleException("This is a shallow clone, so the number of commits and with it the version number would be too low. Fetch the full history first: git fetch --unshallow")
+val commits = git("rev-list", "--count", "HEAD").toInt()
+
 android {
     namespace = "ximora.app"
     compileSdk { version = release(37) { minorApiLevel = 1 } }
     defaultConfig {
         minSdk = 29; targetSdk = 36
-        versionCode = (System.getenv("GITHUB_RUN_NUMBER") ?: "1").toInt(); versionName = "0.2.$versionCode"
+        versionCode = commits; versionName = "0.2.$commits"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
     flavorDimensions += "brand"
