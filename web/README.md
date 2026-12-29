@@ -4,16 +4,16 @@ A front end for a self-hosted Nouride: chats, projects and artifacts in one ligh
 Nothing has been connected to a real Nouride yet. The connection has only been tested against a fake Nouride.
 
 ```bash
-npm install
+npm ci
 npm run dev              # prototype with sample data
 npm run build:nouride    # the real client, written to dist-nouride/; fails if its JavaScript exceeds 80 kB
 npm test                 # event reducer and stream, without a browser; cases come from ../shared/cases
-npm run fake             # fake Nouride at http://localhost:4180/ximora/ (GATE=1 adds a fake Cloudflare Access)
+npm run fake             # fake Nouride: open http://localhost:4180/sign-in (GATE=1 adds a fake Cloudflare Access, which also uses the next port)
 node test/e2e/run.mjs    # the real client in Chromium, against the fake Nouride behind the fake Access
 node test/e2e/brand.mjs  # one build under three names
 ```
 
-The browser tests need `npm install` in `test/e2e` (puppeteer-core and @sparticuz/chromium).
+The browser tests need `npm ci` in `test/e2e` (puppeteer-core and @sparticuz/chromium, at fixed versions) and a web build. They run on 64-bit Linux only. GitHub runs them on every pull request that touches the web client.
 
 ## What's inside
 

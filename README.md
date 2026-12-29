@@ -82,19 +82,26 @@ Edit that file on the agent's Files page in the Nouride dashboard, or ask the ag
 
 ## Installing the app on a phone
 
-Open the **Actions** tab, pick the latest green **Android** run, and download the APK under Artifacts: one for each brand. Android will ask for permission to install apps from the browser. Two brands can be installed side by side, because their application ids differ.
+Open the **Actions** tab, pick the latest green **Packages** run, and download the APK under Artifacts: one for each brand. That workflow runs when `main` changes, or from its **Run workflow** button on `main` or `dev`. It also packs the web client. Android will ask for permission to install apps from the browser. Two brands can be installed side by side, because their application ids differ.
 
 Without a fixed key, every build is signed with a new debug key, so the old version has to be uninstalled first. To allow updates in place, set the repository secrets `APP_KEYSTORE_B64`, `APP_KEYSTORE_PASSWORD` and `APP_KEY_ALIAS`. Keys and tokens never go into the repository.
 
+The version is `0.2.<number of commits>`, the same for a build on your own machine and on GitHub, so a newer build installs over an older one if both have the same key. It needs the full history: a shallow clone stops the build.
+
 ## Development
 
+Each line runs from the repo's root. You need Node 22.17 or newer, JDK 21 and the Android SDK.
+
 ```bash
-cd android && ./gradlew :core:test :app:assembleXimoraDebug   # needs JDK 21 and the Android SDK
-cd web && npm ci && npm test && npm run build:nouride
+(cd android && ./gradlew :core:test :app:assembleXimoraDebug :app:lintXimoraDebug)
+(cd web && npm ci && npm test && npm run build:nouride)
+(cd web/test/e2e && npm ci) && (cd web && node test/e2e/run.mjs && node test/e2e/brand.mjs)   # after the web build; 64-bit Linux only
 node shared/check.mjs                                         # same colors, drawings and words everywhere, and every brand complete
 ```
 
-The emulator tests (`ScreensTest.kt`) run when a commit message contains `[screens]`, or from the **Run workflow** button, because they take the longest.
+GitHub runs the same checks on every pull request to `dev` and `main`. A side that the pull request doesn't touch is skipped, and the check called `all-checks` sums them up.
+
+The emulator tests (`ScreensTest.kt`) take the longest, so they run only when asked: put `[screens]` in the newest commit message of a pull request, or press **Run workflow** on the **Checks** workflow.
 
 ## Third-party licenses
 
