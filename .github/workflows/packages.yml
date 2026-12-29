@@ -43,6 +43,9 @@ jobs:
         with: { fetch-depth: 0, persist-credentials: false }
       - uses: actions/setup-java@v5
         with: { distribution: temurin, java-version: "21", cache: gradle }
+      - run: node ../shared/check.mjs
+      # Tests and lint run before the key is there.
+      - run: ./gradlew :core:test :app:lintXimoraDebug --continue
       - name: Fixed signing key, if the secrets exist
         env:
           KEYSTORE: ${{ secrets.APP_KEYSTORE_B64 }}
@@ -50,8 +53,7 @@ jobs:
           if [ -z "$KEYSTORE" ]; then echo "Using a one-off debug key."; exit 0; fi
           printf %s "$KEYSTORE" | base64 -d > "$RUNNER_TEMP/keystore"
           echo "APP_KEYSTORE=$RUNNER_TEMP/keystore" >> "$GITHUB_ENV"
-      - run: node ../shared/check.mjs
-      - run: ./gradlew :core:test :app:assembleDebug :app:lintXimoraDebug --continue
+      - run: ./gradlew :app:assembleDebug
         env:
           APP_KEYSTORE_PASSWORD: ${{ secrets.APP_KEYSTORE_PASSWORD }}
           APP_KEY_ALIAS: ${{ secrets.APP_KEY_ALIAS }}

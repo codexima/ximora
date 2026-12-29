@@ -7,7 +7,7 @@ plugins { id("com.android.application"); id("org.jetbrains.kotlin.plugin.compose
 val brands = rootDir.resolve("../brands").listFiles()!!.filter { it.resolve("files/brand.json").isFile }.sortedBy { it.name }
 @Suppress("UNCHECKED_CAST") fun settingsOf(brand: File) = JsonSlurper().parse(brand.resolve("files/brand.json")) as Map<String, Any>
 
-// The version number is the number of commits, so a later build installs over an earlier one, wherever it was built.
+// The version number is the number of commits: the same commit gets the same number here and on GitHub, and it rises on a branch.
 // Without git or the full history the build stops: a number that is too low is refused by the phone.
 fun git(vararg arguments: String): String {
     val (code, output, error) = try {

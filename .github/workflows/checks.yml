@@ -36,8 +36,8 @@ jobs:
         run: |
           web=true android=true screens=false
           if [ "$EVENT" = pull_request ]; then
-            changed=$(git diff --name-only --no-renames "origin/$BASE...HEAD")
-            grep -qE '^(web|shared|brands|\.github/workflows)/' <<< "$changed" || web=false
+            changed=$(git -c core.quotePath=false diff --name-only --no-renames "origin/$BASE...HEAD")
+            grep -qE '^(web|shared|brands|vps|\.github/workflows)/' <<< "$changed" || web=false
             grep -qE '^(android|shared|brands|\.github/workflows)/' <<< "$changed" || android=false
             message=$(git log -1 --format=%B "$HEAD_SHA")
             if [[ "$message" == *"[screens]"* ]]; then screens=true; fi

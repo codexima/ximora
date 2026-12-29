@@ -82,11 +82,11 @@ Edit that file on the agent's Files page in the Nouride dashboard, or ask the ag
 
 ## Installing the app on a phone
 
-Open the **Actions** tab, pick the latest green **Packages** run, and download the APK under Artifacts: one for each brand. That workflow runs when `main` changes, or from its **Run workflow** button on `main` or `dev`. It also packs the web client. Android will ask for permission to install apps from the browser. Two brands can be installed side by side, because their application ids differ.
+Open the **Actions** tab, pick the latest green **Packages** run, and download the APK under Artifacts: one for Ximora and one for PAIMON. That workflow runs when `main` changes, or from its **Run workflow** button on `main` or `dev`. It also packs the web client. Android will ask for permission to install apps from the browser. Two brands can be installed side by side, because their application ids differ.
 
 Without a fixed key, every build is signed with a new debug key, so the old version has to be uninstalled first. To allow updates in place, set the repository secrets `APP_KEYSTORE_B64`, `APP_KEYSTORE_PASSWORD` and `APP_KEY_ALIAS`. Keys and tokens never go into the repository.
 
-The version is `0.2.<number of commits>`, the same for a build on your own machine and on GitHub, so a newer build installs over an older one if both have the same key. It needs the full history: a shallow clone stops the build.
+The version is `0.2.<number of commits>`, the same for one commit on your own machine and on GitHub, so a newer build of the same branch installs over an older one if both have the same key. `main` has merge commits that `dev` lacks, so a build from `dev` can have a lower number than one from `main`, and Android refuses it over that one. It needs the full history: a shallow clone stops the build.
 
 ## Development
 
