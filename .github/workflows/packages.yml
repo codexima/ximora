@@ -44,8 +44,9 @@ jobs:
       # The full history: the version number counts the commits, merges left out.
       - uses: actions/checkout@v6
         with: { fetch-depth: 0, persist-credentials: false }
+      # No Gradle cache: another run could have changed it, and this job holds the key.
       - uses: actions/setup-java@v5
-        with: { distribution: temurin, java-version: "21", cache: gradle }
+        with: { distribution: temurin, java-version: "21" }
       - run: node ../shared/check.mjs
       # Tests and lint run before the key is there.
       - run: ./gradlew :core:test :app:lintXimoraDebug --continue

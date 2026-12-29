@@ -90,9 +90,13 @@ Without a fixed key, every build is signed with a new debug key, so the old vers
 2. Under **Deployment branches and tags**, choose **Selected branches and tags** and add the branches `main` and `dev`, nothing else.
 3. Add `APP_KEYSTORE_B64`, `APP_KEYSTORE_PASSWORD` and `APP_KEY_ALIAS` as **environment secrets** of `release`.
 
+`APP_KEYSTORE_B64` is the output of `base64 -w0 your-keystore-file`. Run it yourself and never paste the result into a chat. For the key that Gradle made on your machine, `~/.android/debug.keystore`, the password is `android` and the alias `androiddebugkey`. These are the same everywhere, so the file itself is the secret. A key of your own has its own values, and its key password must equal the keystore password.
+
+If these three are already repository secrets, delete them there. If `release` already exists, check its branch limit before you add the secrets.
+
 Do steps 1 and 2 before the **Packages** workflow runs for the first time. GitHub creates a missing environment by itself, without any branch limit.
 
-The version is `0.2.<number of commits, merge commits left out>`, the same for one commit on your own machine and on GitHub, so a newer build installs over an older one if both have the same key. Merge commits don't count, so releasing `dev` to `main` doesn't put `main` ahead. It needs the full history: a shallow clone stops the build.
+The version is `0.2.<number of commits, merge commits left out>`, the same for one commit on your own machine and on GitHub, so a newer build of the same branch installs over an older one if both have the same key. Merge commits don't count, so releasing `dev` to `main` doesn't put `main` ahead. A build from `main` installs over one from `dev` only once `main` has those commits. It needs the full history: a shallow clone stops the build.
 
 ## Development
 
