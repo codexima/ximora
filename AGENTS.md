@@ -16,18 +16,25 @@ Ximora: a front end that people host themselves for [Nouride](https://github.com
 Both are copies from 28 December 2026 and read-only here. They aren't in the public repo: git ignores them, and each worktree gets a copy. If they are missing, stop and tell the owner. Never commit them, and don't copy the server's layout or the phone's model out of them. Read only the parts your line names, because they are long. Wireframes and demos made before that date show old screens: the section "Simpler screens" in the PRD wins.
 
 ## Commands
-Run from the repo's root unless it says otherwise. None of these has run on the owner's machine yet. They come from CI and earlier work on Ubuntu 24.04. `base/project` corrects this list.
+Run from the repo's root unless it says otherwise. All were run on the owner's machine (WSL2), except where it says so.
+
+An agent's shell there finds neither Node nor the Android SDK, and `java` is Java 25 without a compiler, which Gradle refuses. Start a command with:
+
+```bash
+export PATH="$HOME/.nvm/versions/node/v22.24.0/bin:$PATH" ANDROID_HOME="$HOME/Android/Sdk" JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64
+```
 
 - Contract: `node shared/check.mjs` · after a change in `shared/draw.mjs`: `node shared/draw.mjs`
 - Web, in `web/`: `npm ci` · `npm test` · `npm run build:nouride` (fails above 80 kB of JavaScript) · `npm run dev` for the prototype
-- Practice Nouride with the real client, in `web/`: `PORT=4109 npm run fake`, then open `/sign-in`. `GATE=1` puts a practice Access in front
-- Browser scenarios, in `web/`: `npm install` in `test/e2e` once, then `node test/e2e/run.mjs` and `node test/e2e/brand.mjs`. They bring their own Chromium, for 64-bit Linux only
+- Practice Nouride with the real client, in `web/`: `PORT=4109 npm run fake`, then open `/sign-in`. `GATE=1` puts a practice Access in front, on the next port
+- Browser scenarios, in `web/`, after `npm run build:nouride`: `npm ci` in `test/e2e` once, then `node test/e2e/run.mjs` and `node test/e2e/brand.mjs`. They bring their own Chromium, for 64-bit Linux only
 - Android, in `android/`: `./gradlew :core:test :app:assembleXimoraDebug :app:lintXimoraDebug` · one test: `./gradlew :core:test --tests '*ReducerTest*'`
-- Screens on an emulator, in `android/`: `ANDROID_SERIAL=emulator-5554 ./gradlew :app:connectedXimoraDebugAndroidTest`. It took 9 minutes on GitHub, build included
-- APK for the owner's phone, in `android/`: `./gradlew :app:assemblePaimonDebug`. It ends up in `app/build/outputs/apk/paimon/debug/`
+- Screens on an emulator: not possible on this machine, it has no `/dev/kvm`. GitHub runs them for a pull request whose newest commit message contains `[screens]`, or from **Run workflow** on the Checks workflow. Where there is an emulator, in `android/`: `ANDROID_SERIAL=emulator-5554 ./gradlew :app:connectedXimoraDebugAndroidTest`
+- APK for the owner's phone, in `android/`: `./gradlew :app:assemblePaimonDebug`. It ends up in `app/build/outputs/apk/paimon/debug/`. Its version is `0.2.<number of commits, merge commits left out>`, so a shallow clone can't build
 - Backend: nothing yet. `base/backend` creates it and adds its commands here
 - Boundaries: `python3 tools/check_boundaries.py --base origin/dev`
 - What can start now: `python3 tools/next_branches.py --fetch`
+- CI: `.github/workflows/checks.yml` runs these checks on every pull request to `dev` and `main`, and `all-checks` sums them up. `packages.yml` builds the APKs and the web package
 
 ## Where things are
 | Path | Side | Holds |

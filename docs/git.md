@@ -64,8 +64,9 @@ Agents don't do this and can't check it.
 2. **One ruleset for `main` and `dev`:** require a pull request, block force pushes, restrict deletions, allow only merge commits. Leave the bypass list empty, because the agents use the owner's GitHub sign-in and would get the bypass too.
 3. **Required approvals: 0.** GitHub doesn't let an author approve their own pull request.
 4. **Workflows from strangers:** under Settings, Actions, General, require approval for all external contributors. The repo is public, so anyone can open a pull request.
-5. **Required status checks:** add them after line 1 is merged, because its CI has to run once first. A workflow that runs only for some folders never reports for the others, so line 1 has to give one check that always answers.
-6. **If the repo ever becomes private,** rulesets need a paid GitHub plan. Without one, only the hooks below guard `main` and `dev`.
+5. **Required status checks:** after line 1 is merged, require the one check `all-checks` in the ruleset. It always answers, also when a side was skipped.
+6. **Environment `release`,** for the signing secrets: allowed for the branches `main` and `dev` only, with the three secrets as environment secrets, never as repository secrets. Make it before the Packages workflow runs for the first time, because GitHub creates a missing one without any limit. The steps are in the README, under "Installing the app on a phone".
+7. **If the repo ever becomes private,** rulesets need a paid GitHub plan. Without one, only the hooks below guard `main` and `dev`. A free plan also ignores the environment `release` on a private repo, so APKs would be signed with a one-off key.
 
 ## What guards this
 

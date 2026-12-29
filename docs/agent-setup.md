@@ -73,9 +73,15 @@ git config --global commit.gpgsign false
 git --version; gh auth status; python3 --version; node --version; java -version; sdkmanager --version; claude --version
 ```
 
-Expected: Python 3.11 or newer, Node 22, Java 21.
+Expected: Python 3.11 or newer, Node 22.17 or newer, Java 21.
 
-**Later:** Bun, from line 17 on. An **emulator** is optional and needs about 7 GB of disk. Without one, the screen tests run on GitHub. For one, check first that `/dev/kvm` exists, then use the commands of the step "Emulator" in `.github/workflows/android.yml`, without its line that deletes folders. Gradle alone may use 3 GB of memory, so 16 GB in the machine is a sensible minimum beside an emulator. That figure is an estimate.
+**If `java -version` shows a newer Java,** as on Ubuntu 26.04, point Gradle at 21. A newer one that is only a runtime stops the build with "does not provide the required capabilities: [JAVA_COMPILER]". Add this to `~/.bashrc`, before the APK commands and before you start Claude Code:
+
+```
+export JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64
+```
+
+**Later:** Bun, from line 17 on. An **emulator** is optional and needs about 7 GB of disk. Without one, the screen tests run on GitHub. For one, check first that `/dev/kvm` exists, then use the commands of the step "Emulator" in the job `screens` of `.github/workflows/checks.yml`, without its line that deletes folders. Gradle alone may use 3 GB of memory, so 16 GB in the machine is a sensible minimum beside an emulator. That figure is an estimate.
 
 **No secrets are needed to build or test.** Everything runs against practice servers.
 
@@ -141,9 +147,9 @@ When one is passed, tell the main session: `G1 is passed.` It then opens a small
 
 Ask the main session for one. It builds on your machine from `dev` or `main` and gives you the path of the file. You install it.
 
-- **The key.** Gradle signs with `~/.android/debug.keystore`, which it makes at the first build and uses for every later one on this machine. So back up that file, and updates install over each other. For APKs from GitHub, put the same file in the repo's secrets, as the README describes. Agents can't read the file with their own tools, but Gradle does.
+- **The key.** Gradle signs with `~/.android/debug.keystore`, which it makes at the first build and uses for every later one on this machine. So back up that file, and updates install over each other. For APKs from GitHub, put the same file in the secrets of the environment `release`, never in the repository's secrets, as the README describes. Agents can't read the file with their own tools, but Gradle does.
 - **The first time,** the app from GitHub that is on the phone now has another key and has to be removed.
-- **Version numbers.** Until line 1 is merged, every local APK calls itself 0.2.1. Android refuses that over a higher one.
+- **Version numbers.** An APK is `0.2.<number of commits, merge commits left out>`, built here or on GitHub, so a later one from the same branch installs over an earlier one. One from `main` installs over one from `dev` once `main` has its commits. An APK from before line 1 calls itself 0.2.1 when built here.
 
 ## The files
 

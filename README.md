@@ -82,19 +82,36 @@ Edit that file on the agent's Files page in the Nouride dashboard, or ask the ag
 
 ## Installing the app on a phone
 
-Open the **Actions** tab, pick the latest green **Android** run, and download the APK under Artifacts: one for each brand. Android will ask for permission to install apps from the browser. Two brands can be installed side by side, because their application ids differ.
+Open the **Actions** tab, pick the latest green **Packages** run, and download the APK under Artifacts: one for Ximora and one for PAIMON. That workflow runs when `main` changes, or from its **Run workflow** button on `main` or `dev`. It also packs the web client. Android will ask for permission to install apps from the browser. Two brands can be installed side by side, because their application ids differ.
 
-Without a fixed key, every build is signed with a new debug key, so the old version has to be uninstalled first. To allow updates in place, set the repository secrets `APP_KEYSTORE_B64`, `APP_KEYSTORE_PASSWORD` and `APP_KEY_ALIAS`. Keys and tokens never go into the repository.
+Without a fixed key, every build is signed with a new debug key, so the old version has to be uninstalled first. To allow updates in place, give GitHub a fixed key. Keys and tokens never go into the repository, and these three are never repository secrets, because a workflow on any branch of the repo could read those.
+
+1. Under **Settings**, **Environments**, make an environment called `release`.
+2. Under **Deployment branches and tags**, choose **Selected branches and tags** and add the branches `main` and `dev`, nothing else.
+3. Add `APP_KEYSTORE_B64`, `APP_KEYSTORE_PASSWORD` and `APP_KEY_ALIAS` as **environment secrets** of `release`.
+
+`APP_KEYSTORE_B64` is the output of `base64 -w0 your-keystore-file`. Run it yourself and never paste the result into a chat. For the key that Gradle made on your machine, `~/.android/debug.keystore`, the password is `android` and the alias `androiddebugkey`. These are the same everywhere, so the file itself is the secret. A key of your own has its own values, and its key password must equal the keystore password.
+
+If these three are already repository secrets, delete them there. If `release` already exists, check its branch limit before you add the secrets.
+
+Do steps 1 and 2 before the **Packages** workflow runs for the first time. GitHub creates a missing environment by itself, without any branch limit.
+
+The version is `0.2.<number of commits, merge commits left out>`, the same for one commit on your own machine and on GitHub, so a newer build of the same branch installs over an older one if both have the same key. Merge commits don't count, so releasing `dev` to `main` doesn't put `main` ahead. A build from `main` installs over one from `dev` only once `main` has those commits. It needs the full history: a shallow clone stops the build.
 
 ## Development
 
+Each line runs from the repo's root. You need Node 22.17 or newer, JDK 21 and the Android SDK.
+
 ```bash
-cd android && ./gradlew :core:test :app:assembleXimoraDebug   # needs JDK 21 and the Android SDK
-cd web && npm ci && npm test && npm run build:nouride
+(cd android && ./gradlew :core:test :app:assembleXimoraDebug :app:lintXimoraDebug)
+(cd web && npm ci && npm test && npm run build:nouride)
+(cd web/test/e2e && npm ci) && (cd web && node test/e2e/run.mjs && node test/e2e/brand.mjs)   # after the web build; 64-bit Linux only
 node shared/check.mjs                                         # same colors, drawings and words everywhere, and every brand complete
 ```
 
-The emulator tests (`ScreensTest.kt`) run when a commit message contains `[screens]`, or from the **Run workflow** button, because they take the longest.
+GitHub runs the same checks on every pull request to `dev` and `main`. A side that the pull request doesn't touch is skipped, and the check called `all-checks` sums them up.
+
+The emulator tests (`ScreensTest.kt`) take the longest, so they run only when asked: put `[screens]` in the newest commit message of a pull request, or press **Run workflow** on the **Checks** workflow.
 
 ## Third-party licenses
 

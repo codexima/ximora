@@ -29,7 +29,7 @@ An agent never does a gate, and never ticks one on its own judgement. When the o
 
 None of these needs the VPS. They run against the practice servers.
 
-- [ ] 1. `base/project` · Module: project · Sides: web, android · CI on every pull request to `dev` and `main`, commands that work on the owner's machine, version numbers for local APKs · *TSD Tests, Installing and updating · after nothing*
+- [x] 1. `base/project` · Module: project · Sides: web, android · CI on every pull request to `dev` and `main`, commands that work on the owner's machine, version numbers for local APKs · *TSD Tests, Installing and updating · after nothing*
   Today CI runs only on a push to `main`, and never runs the browser scenarios. `web/test/e2e` brings its own Chromium for Linux, so it can run in CI and on the owner's machine as it is. The repo is public: use the `pull_request` trigger, never `pull_request_target`, and give those jobs no secrets. A local APK always gets version 0.2.1, lower than the ones from GitHub, so give local builds a rising number. Correct the commands in `AGENTS.md`.
 - [ ] 2. `base/modules` · Module: project · Sides: web, android · Split today's code into the module folders of `docs/modules.md`, with no change in behaviour · *TSD Structure · after 1*
   Moves only. Every test passes unchanged except for import paths.
