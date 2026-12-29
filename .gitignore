@@ -16,3 +16,11 @@ local.properties
 .env*
 *.apk
 *.aab
+# Claude Code on this machine
+.claude/settings.local.json
+.claude/worktrees/
+CLAUDE.local.md
+__pycache__/
+# describe the owner's own installation, so they stay out of the public repo
+/docs/prd.md
+/docs/tsd.md

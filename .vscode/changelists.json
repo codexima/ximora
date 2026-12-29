@@ -1,0 +1,36 @@
+{
+  "changelists": [
+    {
+      "name": "Default",
+      "files": [
+        ".github/workflows/android.yml",
+        ".github/workflows/web.yml",
+        ".gitignore",
+        ".claude/.DS_Store",
+        ".claude/agents/Explore.md",
+        ".claude/agents/android-builder.md",
+        ".claude/agents/branch-owner.md",
+        ".claude/agents/risk-reviewer.md",
+        ".claude/agents/scope-checker.md",
+        ".claude/agents/screen-checker.md",
+        ".claude/agents/server-builder.md",
+        ".claude/agents/web-builder.md",
+        ".claude/hooks/git_guard.py",
+        ".claude/hooks/only_paths.py",
+        ".claude/settings.json",
+        ".github/pull_request_template.md",
+        ".worktreeinclude",
+        "AGENTS.md",
+        "CLAUDE.md",
+        "docs/agent-setup.md",
+        "docs/features.md",
+        "docs/git.md",
+        "docs/modules.md",
+        "tools/check_boundaries.py",
+        "tools/next_branches.py",
+        ".vscode/changelists.json"
+      ]
+    }
+  ],
+  "active": "Default"
+}

@@ -1,0 +1,4 @@
+.env
+docs/prd.md
+docs/tsd.md
+android/local.properties

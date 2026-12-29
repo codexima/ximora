@@ -1,0 +1,106 @@
+{
+  "$schema": "https://json.schemastore.org/claude-code-settings.json",
+  "model": "opusplan",
+  "attribution": {
+    "commit": "",
+    "pr": ""
+  },
+  "permissions": {
+    "allow": [
+      "Bash(node shared/check.mjs)",
+      "Bash(node ../shared/check.mjs)",
+      "Bash(npm ci)",
+      "Bash(npm test)",
+      "Bash(npm run build)",
+      "Bash(npm run build:nouride)",
+      "Bash(npm run fake)",
+      "Bash(node test/e2e/run.mjs *)",
+      "Bash(node test/e2e/brand.mjs)",
+      "Bash(./gradlew :core:test *)",
+      "Bash(./gradlew :app:assembleXimoraDebug)",
+      "Bash(./gradlew :app:assemblePaimonDebug)",
+      "Bash(./gradlew :app:lintXimoraDebug)",
+      "Bash(python3 tools/check_boundaries.py *)",
+      "Bash(python3 tools/next_branches.py *)",
+      "Bash(git fetch *)",
+      "Bash(git switch --no-track -c *)",
+      "Bash(git switch --detach)",
+      "Bash(git switch feature/*)",
+      "Bash(git switch base/*)",
+      "Bash(git switch ui/*)",
+      "Bash(git switch fix/*)",
+      "Bash(git add *)",
+      "Bash(git commit *)",
+      "Bash(git merge origin/dev)",
+      "Bash(git merge --ff-only origin/feature/*)",
+      "Bash(git merge --ff-only origin/base/*)",
+      "Bash(git merge --ff-only origin/ui/*)",
+      "Bash(git merge --ff-only origin/fix/*)",
+      "Bash(git pull --ff-only)",
+      "Bash(git push -u origin feature/*)",
+      "Bash(git push -u origin base/*)",
+      "Bash(git push -u origin ui/*)",
+      "Bash(git push -u origin fix/*)",
+      "Bash(gh pr create --base dev *)",
+      "Bash(gh pr list *)",
+      "Bash(gh pr view *)",
+      "Bash(gh pr checks *)",
+      "Bash(gh pr diff *)"
+    ],
+    "ask": [
+      "Bash(git rebase *)",
+      "Bash(git reset *)",
+      "Bash(git clean *)",
+      "Bash(git config *)",
+      "Bash(git worktree remove *)",
+      "Bash(npm install *)",
+      "Bash(npm i *)",
+      "Bash(bun add *)",
+      "Bash(bun install *)",
+      "Bash(sdkmanager *)",
+      "Bash(adb *)",
+      "Bash(./gradlew *connected*)",
+      "Bash(./gradlew *install*)"
+    ],
+    "deny": [
+      "Read(.env)",
+      "Read(.env.*)",
+      "Read(**/*.keystore)",
+      "Read(**/*.jks)",
+      "Read(**/*.p12)",
+      "Read(**/*.pem)",
+      "Read(~/.android/debug.keystore)",
+      "Read(~/.cloudflared/**)",
+      "Read(~/.ssh/**)",
+      "Edit(**/docs/prd.md)",
+      "Edit(**/docs/tsd.md)",
+      "Bash(git push * main)",
+      "Bash(git push * dev)",
+      "Bash(git push *:main)",
+      "Bash(git push *:dev)",
+      "Bash(git push *--force*)",
+      "Bash(git push -f *)",
+      "Bash(gh pr merge *)",
+      "Bash(gh secret *)",
+      "Bash(gh release *)",
+      "Bash(ssh *)",
+      "Bash(scp *)",
+      "Bash(rsync *)",
+      "Bash(cloudflared *)",
+      "Bash(nouride *)"
+    ]
+  },
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash|PowerShell",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"${CLAUDE_PROJECT_DIR}/.claude/hooks/git_guard.py\""
+          }
+        ]
+      }
+    ]
+  }
+}
