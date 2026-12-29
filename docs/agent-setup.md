@@ -147,9 +147,9 @@ When one is passed, tell the main session: `G1 is passed.` It then opens a small
 
 Ask the main session for one. It builds on your machine from `dev` or `main` and gives you the path of the file. You install it.
 
-- **The key.** Gradle signs with `~/.android/debug.keystore`, which it makes at the first build and uses for every later one on this machine. So back up that file, and updates install over each other. For APKs from GitHub, put the same file in the repo's secrets, as the README describes. Agents can't read the file with their own tools, but Gradle does.
+- **The key.** Gradle signs with `~/.android/debug.keystore`, which it makes at the first build and uses for every later one on this machine. So back up that file, and updates install over each other. For APKs from GitHub, put the same file in the secrets of the environment `release`, never in the repository's secrets, as the README describes. Agents can't read the file with their own tools, but Gradle does.
 - **The first time,** the app from GitHub that is on the phone now has another key and has to be removed.
-- **Version numbers.** An APK is `0.2.<number of commits>`, built here or on GitHub, so a later one from the same branch installs over an earlier one. A build from `dev` can be lower than one from `main`, which has more merge commits. An APK from before line 1 calls itself 0.2.1 when built here.
+- **Version numbers.** An APK is `0.2.<number of commits, merge commits left out>`, built here or on GitHub, so a later one installs over an earlier one. An APK from before line 1 calls itself 0.2.1 when built here.
 
 ## The files
 

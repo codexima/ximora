@@ -1,7 +1,9 @@
 name: Packages
 
 # The signed APKs, one for each brand, and the web package. This is the only workflow that names
-# the signing secrets. It never runs for a pull request.
+# the signing secrets. It never runs for a pull request. They are secrets of the environment `release`,
+# never of the repository, and that environment allows only main and dev. It has to exist, with that
+# limit, before this runs: GitHub creates a missing environment by itself, without any limit.
 on:
   push:
     branches: [main]
@@ -34,11 +36,12 @@ jobs:
 
   apks:
     if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/dev'
+    environment: release
     runs-on: ubuntu-latest
     timeout-minutes: 30
     defaults: { run: { working-directory: android } }
     steps:
-      # The full history: the version number is the number of commits.
+      # The full history: the version number counts the commits, merges left out.
       - uses: actions/checkout@v6
         with: { fetch-depth: 0, persist-credentials: false }
       - uses: actions/setup-java@v5
@@ -60,7 +63,7 @@ jobs:
       # One APK for each folder in brands/.
       - name: Name the files
         run: |
-          number=$(git rev-list --count HEAD)
+          number=$(git rev-list --count --no-merges HEAD)
           echo "VERSION=0.2.$number" >> "$GITHUB_ENV"
           mkdir "$RUNNER_TEMP/apks"
           for f in app/build/outputs/apk/*/debug/*.apk; do b=$(basename "$(dirname "$(dirname "$f")")"); mv "$f" "$RUNNER_TEMP/apks/$b-0.2.$number.apk"; done

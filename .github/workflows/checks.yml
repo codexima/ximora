@@ -95,15 +95,15 @@ jobs:
     timeout-minutes: 30
     defaults: { run: { working-directory: android } }
     steps:
-      # The full history: the version number is the number of commits.
+      # The full history: the version number counts the commits, merges left out.
       - uses: actions/checkout@v6
         with: { fetch-depth: 0, persist-credentials: false }
       - uses: actions/setup-java@v5
         with: { distribution: temurin, java-version: "21", cache: gradle }
       - run: ./gradlew :core:test :app:assembleDebug :app:lintXimoraDebug --continue
-      - name: Each APK carries the number of commits
+      - name: Each APK carries the number of commits, merges left out
         run: |
-          python3 - "$(git rev-list --count HEAD)" <<'EOF'
+          python3 - "$(git rev-list --count --no-merges HEAD)" <<'EOF'
           import json, pathlib, sys
           found = sorted(pathlib.Path("app/build/outputs/apk").glob("*/debug/output-metadata.json"))
           assert len(found) >= 2, f"expected an APK for each brand, found {len(found)}"
