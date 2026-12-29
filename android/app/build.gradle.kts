@@ -7,7 +7,8 @@ plugins { id("com.android.application"); id("org.jetbrains.kotlin.plugin.compose
 val brands = rootDir.resolve("../brands").listFiles()!!.filter { it.resolve("files/brand.json").isFile }.sortedBy { it.name }
 @Suppress("UNCHECKED_CAST") fun settingsOf(brand: File) = JsonSlurper().parse(brand.resolve("files/brand.json")) as Map<String, Any>
 
-// The version number is the number of commits: the same commit gets the same number here and on GitHub, and it rises on a branch.
+// The version number is the number of commits without merge commits: the same commit gets the same number here and on GitHub,
+// it rises with every ordinary commit on a branch, and main and dev with the same ordinary commits give the same number.
 // Without git or the full history the build stops: a number that is too low is refused by the phone.
 fun git(vararg arguments: String): String {
     val (code, output, error) = try {
@@ -19,8 +20,8 @@ fun git(vararg arguments: String): String {
     if (code != 0) throw GradleException("The version number needs git, and \"git ${arguments.joinToString(" ")}\" failed: $error")
     return output
 }
-if (git("rev-parse", "--is-shallow-repository") != "false") throw GradleException("This is a shallow clone, so the number of commits and with it the version number would be too low. Fetch the full history first: git fetch --unshallow")
-val commits = git("rev-list", "--count", "HEAD").toInt()
+if (git("rev-parse", "--is-shallow-repository") != "false") throw GradleException("This is a shallow clone, so the number of commits, and with it the version number, would be too low. Fetch the full history first: git fetch --unshallow")
+val commits = git("rev-list", "--count", "--no-merges", "HEAD").toInt()
 
 android {
     namespace = "ximora.app"
